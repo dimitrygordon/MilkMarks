@@ -1,7 +1,7 @@
 import { SHOP, getCategory, getProduct, searchProducts, visualCategory } from "./catalog.js";
 import { COPY, bottlesOutFooter, lowStockLine, rawMilkNotice } from "./copy.js";
 import { SPRITE, VISUAL, iconHref, iconSvg, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, money, qtyLabel, stockCountLabel, todayISO } from "./format.js";
+import { escapeHtml, formatDate, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import {
   endOfDaySummary,
@@ -71,7 +71,10 @@ function nextSaleNo() {
 }
 
 function toast(msg) {
-  toastEl.textContent = msg;
+  const ok = !String(msg).startsWith("Error:");
+  toastEl.innerHTML = ok
+    ? '<span class="check-icon" aria-hidden="true">✓</span><span>' + escapeHtml(msg) + "</span>"
+    : escapeHtml(msg);
   toastEl.classList.remove("hidden");
   liveEl.textContent = msg;
   clearTimeout(toast._t);
@@ -161,7 +164,8 @@ function headerHtml() {
     '<span class="mode">' +
     date +
     " · Booth 01</span>" +
-    '<a class="btn btn--secondary" href="index.html">Storefront</a></div></header>' +
+    '<a class="btn btn--secondary" href="index.html">Storefront</a>' +
+    '<button class="btn btn--secondary pos-settings-phone" type="button" id="settings-btn-phone" aria-label="Settings">Settings</button></div></header>' +
     '<div class="pos-tabs no-print" role="group" aria-label="Register pages">' +
     tabBtn("register", "Register") +
     tabBtn("orders", "Orders") +
@@ -249,11 +253,11 @@ function cartPanel(summary) {
         "<tr><td><div class=\"item\">" +
         escapeHtml(line.name) +
         (line.custom ? "<small>Custom item. Does not change inventory.</small>" : "") +
-        "</div><small>" +
+        '<small class="line-price">' +
         money(line.price) +
         " / " +
         escapeHtml(line.unit) +
-        "</small></td><td>" +
+        "</small></div></td><td>" +
         (line.soldByWeight
           ? '<button class="btn btn--secondary weight-btn" type="button" data-weigh="' +
             line.id +
@@ -308,13 +312,13 @@ function cartPanel(summary) {
         "</p></aside>"
       : "") +
     "</div>" +
+    '<div class="pos-pay-dock">' +
     '<div class="field-group"><div class="field"><label for="discount">Discount $</label><input class="input" id="discount" type="number" min="0" step="0.25" value="' +
     state.discount +
     '"></div>' +
     '<div class="field"><label for="bottles">Bottles returned</label><input class="input" id="bottles" type="number" min="0" value="' +
     state.bottlesReturned +
     '"></div></div>' +
-    '<div class="pos-pay-dock">' +
     '<dl class="totals">' +
     "<div><dt>Subtotal</dt><dd>" +
     money(summary.subtotal) +
@@ -406,6 +410,10 @@ function bindRegister() {
   const settingsBtn = document.getElementById("settings-btn");
   if (settingsBtn) {
     settingsBtn.onclick = openSettings;
+  }
+  const settingsPhone = document.getElementById("settings-btn-phone");
+  if (settingsPhone) {
+    settingsPhone.onclick = openSettings;
   }
   root.querySelectorAll("[data-weigh]").forEach((btn) => {
     btn.onclick = () => openWeightModal(getProduct(btn.dataset.weigh), lineQty(btn.dataset.weigh));
@@ -588,7 +596,7 @@ function openCustomModal() {
     const name = document.getElementById("custom-name").value.trim();
     const price = Number(document.getElementById("custom-price").value);
     if (!name || !(price >= 0)) {
-      document.getElementById("custom-error").textContent = "Error: enter a name and a price of zero or more.";
+      setError(document.getElementById("custom-error"), "Error: enter a name and a price of zero or more.");
       return;
     }
     state.lines.push({
@@ -610,9 +618,9 @@ function openCustomModal() {
 function startTender(tender) {
   const summary = ticketSummary();
   const errHost = document.getElementById("pos-error");
-  if (errHost) errHost.textContent = "";
+    setError(errHost, "");
   if (!summary.lines.length) {
-    if (errHost) errHost.textContent = "Error: " + COPY.emptyCart;
+    setError(errHost, "Error: " + COPY.emptyCart);
     return;
   }
   state.tender = tender;
@@ -635,6 +643,7 @@ function openCashModal(summary) {
     "</div>" +
     '<div class="field"><label for="cash">Amount tendered</label>' +
     '<input class="input" id="cash" type="number" min="0" step="0.01" inputmode="decimal"></div>' +
+    '<p class="field-error" id="cash-error" role="alert"></p>' +
     '<p class="cash-change" id="change-due">Change due: ' +
     money(0) +
     "</p>" +
@@ -642,8 +651,13 @@ function openCashModal(summary) {
     '<button class="btn btn--secondary" id="cash-cancel" type="button">Cancel</button></div></div></div>';
   const cash = document.getElementById("cash");
   const showChange = () => {
-    const change = Math.max(0, (Number(cash.value) || 0) - summary.total);
+    const given = Number(cash.value) || 0;
+    const change = Math.max(0, given - summary.total);
     document.getElementById("change-due").textContent = "Change due: " + money(change);
+    if (given >= summary.total) {
+      cash.removeAttribute("aria-invalid");
+      setError(document.getElementById("cash-error"), "");
+    }
   };
   cash.oninput = showChange;
   modalRoot.querySelectorAll("[data-cash]").forEach((btn) => {
@@ -668,9 +682,9 @@ function openCardModal(summary) {
     "<p>Demo card. Nobody gets charged.</p>" +
     '<label class="choice"><input type="checkbox" id="decline"' +
     (state.decline ? " checked" : "") +
-    "> Try a declined card</label>" +
+    '><span class="choice-copy">Try a declined card</span></label>' +
     '<p class="field-error" id="card-error" role="alert"></p>' +
-    '<div class="cart-actions"><button class="btn" id="card-ok" type="button">Confirm card</button>' +
+    '<div class="cart-actions" id="card-actions"><button class="btn" id="card-ok" type="button">Confirm card</button>' +
     '<button class="btn btn--secondary" id="card-cancel" type="button">Cancel</button></div></div></div>';
   document.getElementById("card-cancel").onclick = closeModal;
   document.getElementById("card-ok").onclick = async () => {
@@ -678,6 +692,28 @@ function openCardModal(summary) {
     await finishSale(summary, "card");
   };
   armDialog(".modal");
+}
+
+function showCardDecline(summary) {
+  const err = document.getElementById("card-error");
+  setError(err, "Card declined. No charge was made.");
+  const actions = document.getElementById("card-actions");
+  if (!actions) return;
+  actions.innerHTML =
+    '<button class="btn" id="card-retry" type="button">Retry card</button>' +
+    '<button class="btn btn--secondary" id="card-cash" type="button">Take cash</button>';
+  const cancel = document.createElement("button");
+  cancel.className = "btn btn--text";
+  cancel.type = "button";
+  cancel.id = "card-cancel";
+  cancel.textContent = "Cancel";
+  actions.parentElement.appendChild(cancel);
+  document.getElementById("card-retry").onclick = async () => {
+    state.decline = document.getElementById("decline").checked;
+    await finishSale(summary, "card");
+  };
+  document.getElementById("card-cash").onclick = () => openCashModal(summary);
+  cancel.onclick = closeModal;
 }
 
 function openConfirmModal(summary, tender) {
@@ -705,7 +741,8 @@ async function finishSale(summary, tender, extra) {
     if (given < summary.total) {
       const box = document.getElementById("cash");
       if (box) box.setAttribute("aria-invalid", "true");
-      toast("Error: cash tendered is short of the amount due.");
+      const short = Math.max(0, summary.total - given);
+      setError(document.getElementById("cash-error"), "Error: cash tendered is short by " + money(short) + ".");
       state.paying = false;
       return;
     }
@@ -720,8 +757,7 @@ async function finishSale(summary, tender, extra) {
       metadata: { simulateDecline: state.decline, source: "pos" },
     });
     if (intent.status === "declined") {
-      const err = document.getElementById("card-error");
-      if (err) err.textContent = "Card declined. Try the card again or take cash.";
+      showCardDecline(summary);
       state.paying = false;
       return;
     }
@@ -765,7 +801,7 @@ function receiptMarkup(sale) {
         '<tr><td class="col-date" data-label="Date">' +
         dateShort +
         '</td><td class="col-item" data-label="Item">' +
-        escapeHtml(line.name) +
+        escapeHtml(line.name + (line.unit ? ", " + line.unit : "")) +
         "<small>" +
         escapeHtml(line.qty + (line.unit === "lb" ? " lb" : " × " + line.unit)) +
         " at " +
@@ -848,8 +884,11 @@ function receiptMarkup(sale) {
     money(sale.summary.total) +
     "</dd></div></dl>" +
     '<p style="margin-top:1.5rem"><span class="stamp stamp--paid">PAID</span></p>' +
+    (sale.tender === "card"
+      ? '<p class="pay-success"><span class="check-icon" aria-hidden="true">✓</span> Card approved</p>'
+      : "") +
     "<p>Payment: " +
-    escapeHtml(sale.tender) +
+    escapeHtml(sale.tender === "card" ? "Card" : sale.tender) +
     "</p>" +
     (sale.payment && sale.payment.cashGiven != null
       ? "<p>Amount tendered: " + money(sale.payment.cashGiven) + "</p><p>Change: " + money(sale.payment.change) + "</p>"
@@ -899,7 +938,7 @@ function renderOrders() {
       ? orders
           .map((o) => {
             const items = o.summary.lines
-              .map((l) => escapeHtml(l.name + " · " + l.qty + " " + l.unit))
+              .map((l) => escapeHtml(l.name + " · " + stockCountLabel(l.qty, l.unit)))
               .join("<br>");
             return (
               '<article class="order-card">' +
@@ -1107,9 +1146,24 @@ function bindTabs() {
   if (settingsBtn) {
     settingsBtn.onclick = openSettings;
   }
+  const settingsPhone = document.getElementById("settings-btn-phone");
+  if (settingsPhone) {
+    settingsPhone.onclick = openSettings;
+  }
   root.querySelectorAll("[data-weigh]").forEach((btn) => {
     btn.onclick = () => openWeightModal(getProduct(btn.dataset.weigh), lineQty(btn.dataset.weigh));
   });
+  revealActiveTab();
+}
+
+function revealActiveTab() {
+  const tabs = root.querySelector(".pos-tabs");
+  const activeTab = root.querySelector('.pos-tabs [aria-pressed="true"]');
+  if (!tabs || !activeTab) return;
+  const left = activeTab.offsetLeft;
+  const right = left + activeTab.offsetWidth;
+  if (left < tabs.scrollLeft) tabs.scrollLeft = Math.max(0, left - 8);
+  else if (right > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = right - tabs.clientWidth + 8;
 }
 
 function render() {
@@ -1118,6 +1172,7 @@ function render() {
   else if (state.view === "orders") renderOrders();
   else if (state.view === "inventory") renderInventory();
   else if (state.view === "eod") renderEod();
+  revealActiveTab();
 }
 
 window.addEventListener("storage", () => {

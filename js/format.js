@@ -49,6 +49,16 @@ export function stockCountLabel(count, unit) {
   return formatQty(count) + " " + unitForCount(count, unit);
 }
 
+export function setError(el, message) {
+  if (!el) return;
+  if (!message) {
+    el.textContent = "";
+    return;
+  }
+  el.innerHTML =
+    '<span class="error-icon" aria-hidden="true">!</span><span>' + escapeHtml(message) + "</span>";
+}
+
 export function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];

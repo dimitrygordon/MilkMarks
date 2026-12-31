@@ -24,7 +24,7 @@ import {
   rawMilkNotice,
 } from "./copy.js";
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, money, stockCountLabel } from "./format.js";
+import { escapeHtml, formatDate, money, setError, stockCountLabel } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import { openDialog } from "./a11y.js";
 import {
@@ -46,7 +46,10 @@ const toastEl = document.getElementById("toast");
 const liveEl = document.getElementById("live");
 
 document.getElementById("sprite-root").innerHTML = SPRITE;
-document.getElementById("demo-banner").textContent = "Demo farm. Prices, days, times, and places are sample data.";
+document.getElementById("demo-banner").textContent =
+  window.matchMedia("(max-width: 599px)").matches
+    ? "Demo farm · Sample prices and dates"
+    : "Demo farm. Prices, days, times, and places are sample data.";
 
 function toast(msg) {
   toastEl.textContent = msg;
@@ -205,22 +208,26 @@ function featuredMilk() {
 
 function freshBoardHtml(asPage) {
   const rows = FRESH_BOARD.map(
-    (row) =>
-      '<div class="fresh-row"><span>' +
-      escapeHtml(row.item) +
-      '</span><span class="fresh-leader" aria-hidden="true"></span><span>' +
-      escapeHtml(row.status) +
-      "</span></div>"
+    (row) => {
+      const low = row.status === "4 left";
+      return (
+        '<div class="fresh-row"><span>' +
+        escapeHtml(row.item) +
+        '</span><span class="fresh-leader" aria-hidden="true"></span><span' +
+        (low ? ' class="low-stock"' : "") +
+        ">" +
+        escapeHtml(low ? "! Low stock · 4 left" : row.status) +
+        "</span></div>"
+      );
+    }
   ).join("");
   return (
-    '<section class="ledger-paper" aria-label="Fresh this week" style="margin-top:1.5rem;padding-top:.5rem;padding-bottom:.75rem">' +
+    '<section class="ledger-page fresh-board" aria-label="Fresh this week">' +
     (asPage ? "<h1>" : "<h2>") +
     COPY.freshTitle +
     (asPage ? "</h1>" : "</h2>") +
     '<p class="sample-label">Sample board</p>' +
-    '<div class="fresh-row fresh-row--head"><strong>WEEK OF ' +
-    escapeHtml(SHOP.weekOf) +
-    '</strong><span class="fresh-leader" aria-hidden="true"></span><strong>ON HAND</strong></div>' +
+    '<div class="fresh-row fresh-row--head"><strong>Week of Dec 28, 2026</strong><span class="fresh-leader" aria-hidden="true"></span><strong>On hand</strong></div>' +
     rows +
     "<p>NOTE: " +
     escapeHtml(FRESH_BOARD_NOTE) +
@@ -592,9 +599,9 @@ function renderCheckout() {
     "</h1>" +
     '<div class="checkout-grid"><form class="sheet-block" id="checkout-form">' +
     "<h2>Pickup or delivery</h2>" +
-    '<label class="choice"><input type="radio" name="method" value="pickup" checked> Pickup at the farm stand<span class="selected-mark">Selected</span></label>' +
-    '<label class="choice"><input type="radio" name="method" value="market"> Pickup at the farmers market<small>Check off your name on the clipboard</small><span class="selected-mark">Selected</span></label>' +
-    '<label class="choice"><input type="radio" name="method" value="delivery"> Local delivery<span class="selected-mark">Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="method" value="pickup" checked><span class="choice-copy">Farm stand pickup</span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="method" value="market"><span class="choice-copy">Farmers market pickup<small>Check off your name on the clipboard</small></span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="method" value="delivery"><span class="choice-copy">Local delivery</span><span class="selected-mark">✓ Selected</span></label>' +
     '<div class="field"><label for="day-select">Day</label><select class="input" name="day" id="day-select"></select></div>' +
     '<div class="name-row"><div class="field"><label for="first">First name</label><input class="input" id="first" name="first" required autocomplete="given-name"></div>' +
     '<div class="field"><label for="last">Last name</label><input class="input" id="last" name="last" required autocomplete="family-name"></div></div>' +
@@ -609,9 +616,9 @@ function renderCheckout() {
     '<div class="field" id="note-field"><label for="driver-note">Note for the driver (optional)</label><textarea class="input" id="driver-note" name="driverNote" rows="2"></textarea></div>' +
     "<h2>How you'll pay</h2>" +
     "<p>This is a demo. Nobody gets charged.</p>" +
-    '<label class="choice"><input type="radio" name="pay" value="pickup" checked> <span id="pay-pickup-label">Pay when you pick up</span><span class="selected-mark">Selected</span></label>' +
-    '<label class="choice"><input type="radio" name="pay" value="card"> Demo card<span class="selected-mark">Selected</span></label>' +
-    '<label class="choice"><input type="checkbox" name="decline" id="decline"> Try a declined card</label>' +
+    '<label class="choice"><input type="radio" name="pay" value="pickup" checked><span class="choice-copy" id="pay-pickup-label">Pay when you pick up</span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="pay" value="card"><span class="choice-copy">Demo card</span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="checkbox" name="decline" id="decline"><span class="choice-copy">Try a declined card</span></label>' +
     (hasRawMilk(base.lines) ? rawMilkBlock() : "") +
     '<p class="field-error" id="checkout-error" role="alert"></p>' +
     '<button class="btn btn--block" type="submit">' +
@@ -693,13 +700,25 @@ function renderCheckout() {
     const submit = form.querySelector('button[type="submit"]');
     if (submit) submit.disabled = true;
     const err = document.getElementById("checkout-error");
-    err.textContent = "";
+    setError(err, "");
     const method = form.method.value;
     if (!form.day.value) {
-      err.textContent = "Choose a pickup or delivery day.";
+      setError(err, "Choose a pickup or delivery day.");
       checkoutBusy = false;
       if (submit) submit.disabled = false;
       return;
+    }
+    if (method === "delivery") {
+      const street = form.street.value.trim();
+      const city = form.city.value.trim();
+      const region = form.state.value.trim();
+      const zip = form.zip.value.trim();
+      if (!street || !city || !region || !/^\d{5}$/.test(zip)) {
+        setError(err, "Enter a street, city, state, and 5-digit ZIP.");
+        checkoutBusy = false;
+        if (submit) submit.disabled = false;
+        return;
+      }
     }
     const fee = deliveryFeeFor(method, summarizeCart(getCart()).subtotal);
     const summary = summarizeCart(getCart(), { deliveryFee: fee });
@@ -714,10 +733,12 @@ function renderCheckout() {
         metadata: { simulateDecline: form.decline.checked, source: "storefront" },
       });
       if (intent.status === "declined") {
-        err.textContent =
+        setError(
+          err,
           method === "delivery"
             ? "Card declined. Your tab is still here. Try again or pay the driver."
-            : "Card declined. Your tab is still here. Try again or pay at pickup.";
+            : "Card declined. Your tab is still here. Try again or pay at pickup."
+        );
         checkoutBusy = false;
         if (submit) submit.disabled = false;
         return;
@@ -761,7 +782,7 @@ function renderCheckout() {
       location.hash = "#/entry/" + order.id;
       render();
     } catch (ex) {
-      err.textContent = "Error: " + ex.message;
+      setError(err, "Error: " + ex.message);
       checkoutBusy = false;
       if (submit) submit.disabled = false;
     }
@@ -777,7 +798,7 @@ function receiptTable(summary, dateLabel) {
         "<tr><td class=\"col-date\" data-label=\"Date\">" +
         dateLabel +
         '</td><td class="col-item" data-label="Item">' +
-        escapeHtml(line.name) +
+        escapeHtml(line.name + (line.unit ? ", " + line.unit : "")) +
         "<small>" +
         escapeHtml(line.qty + (line.unit === "lb" ? " lb" : " × " + line.unit)) +
         " at " +
@@ -984,13 +1005,29 @@ function render() {
     if (current) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  main.focus();
+  main.focus({ preventScroll: true });
 }
 
+const navMenuBtn = document.getElementById("nav-menu-btn");
+const navMenu = document.getElementById("nav-menu");
+if (navMenuBtn && navMenu) {
+  navMenuBtn.addEventListener("click", () => {
+    const open = navMenu.hasAttribute("hidden");
+    if (open) navMenu.removeAttribute("hidden");
+    else navMenu.setAttribute("hidden", "");
+    navMenuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  navMenu.querySelectorAll("a").forEach((a) => {
+    a.addEventListener("click", () => {
+      navMenu.setAttribute("hidden", "");
+      navMenuBtn.setAttribute("aria-expanded", "false");
+    });
+  });
+}
 document.getElementById("btn-cart").addEventListener("click", openCart);
 document.getElementById("skip-link").addEventListener("click", (e) => {
   e.preventDefault();
-  main.focus();
+  main.focus({ preventScroll: true });
 });
 window.addEventListener("hashchange", render);
 window.addEventListener("storage", () => {
