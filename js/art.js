@@ -162,10 +162,12 @@ export function artBottom(product) {
   return product.unit;
 }
 
-export function productLabel(product) {
+export function productLabel(product, wash) {
   const meta = visualMeta(product);
   return (
-    '<div class="product-art" aria-hidden="true">' +
+    '<div class="product-art" aria-hidden="true"' +
+    (wash ? ' style="' + wash + '"' : "") +
+    ">" +
     '<div class="art-top"><span>' +
     meta.short +
     "</span><span>" +

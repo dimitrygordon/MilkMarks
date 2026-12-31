@@ -20,6 +20,7 @@ import {
   updateOrderStatus,
 } from "./store.js";
 import { openDialog } from "./a11y.js";
+import { armPosWashes } from "./v2.js";
 
 const root = document.getElementById("pos-main");
 const modalRoot = document.getElementById("modal-root");
@@ -897,7 +898,8 @@ function receiptMarkup(sale) {
       "</td></tr>"
     : "";
   return (
-    '<section class="ledger-page" id="print-receipt">' +
+    '<section class="ledger-page receipt-screen deckle-bottom" id="print-receipt">' +
+    '<span class="coffee coffee--receipt" aria-hidden="true"></span>' +
     "<header><h1>Milk Marks</h1>" +
     '<p class="num receipt-meta">Receipt ' +
     sale.number +
@@ -1176,6 +1178,7 @@ function renderEod() {
     .join("");
   const markup =
     '<section class="ledger-page day-summary" id="eod-screen">' +
+    '<span class="coffee coffee--eod" aria-hidden="true"></span>' +
     '<div class="eod-head">' +
     '<p class="eyebrow">Milk Marks</p>' +
     '<h1 class="eod-title">Daily ledger</h1>' +
@@ -1286,3 +1289,4 @@ document.querySelector(".skip-link").addEventListener("click", (e) => {
 });
 restoreTicket();
 render();
+armPosWashes();

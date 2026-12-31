@@ -26,6 +26,7 @@ import {
   rawMilkNotice,
 } from "./copy.js";
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
+import { tapeMarkup, washStyle } from "./v2.js";
 import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import { openDialog } from "./a11y.js";
@@ -157,7 +158,7 @@ function productCard(product) {
     '" data-stock="' +
     (soldOut ? "sold-out" : "ok") +
     '">' +
-    productLabel(product) +
+    productLabel(product, washStyle(visualCategory(product), product.id)) +
     '<div class="product-info">' +
     '<div class="stamp-row">' +
     (soldOut
@@ -192,7 +193,9 @@ function productCard(product) {
         '" aria-label="Add to order ' +
         escapeHtml(product.name) +
         '">Add to order</button>') +
-    "</div></div></article>"
+    "</div></div>" +
+    tapeMarkup(product.id) +
+    "</article>"
   );
 }
 
@@ -233,6 +236,7 @@ function featuredMilk() {
   const stock = getStock(product.id);
   return (
     '<section class="featured" aria-label="Featured raw milk">' +
+    '<span class="tape tape--featured" aria-hidden="true"></span>' +
     "<div><h2>" +
     escapeHtml(product.name) +
     ' <span class="stamp stamp--raw">RAW</span></h2>' +
@@ -253,6 +257,24 @@ function featuredMilk() {
   );
 }
 
+function placeHeroTape() {
+  const hero = document.querySelector(".hero");
+  const art = document.querySelector(".hero-art");
+  const tape = document.querySelector(".tape--hero");
+  if (!hero || !art || !tape) return;
+  if (!window.matchMedia("(min-width: 768px)").matches) {
+    tape.style.left = "";
+    tape.style.top = "";
+    tape.style.right = "";
+    return;
+  }
+  const heroBox = hero.getBoundingClientRect();
+  const artBox = art.getBoundingClientRect();
+  tape.style.left = Math.round(artBox.left - heroBox.left - 14) + "px";
+  tape.style.top = Math.round(artBox.top - heroBox.top - 14) + "px";
+  tape.style.right = "auto";
+}
+
 function freshBoardHtml(asPage) {
   const rows = FRESH_BOARD.map(
     (row) => {
@@ -270,15 +292,19 @@ function freshBoardHtml(asPage) {
   ).join("");
   return (
     '<section class="ledger-page fresh-board" aria-label="Fresh this week">' +
+    (asPage ? '<span class="coffee coffee--fresh" aria-hidden="true"></span>' : "") +
     (asPage ? "<h1>" : "<h2>") +
     COPY.freshTitle +
     (asPage ? "</h1>" : "</h2>") +
     '<p class="sample-label">Sample board</p>' +
     '<div class="fresh-row fresh-row--head"><strong>Week of Dec 28, 2026</strong><span class="fresh-leader" aria-hidden="true"></span><strong>On hand</strong></div>' +
     rows +
-    "<p>NOTE: " +
+    '<div class="board-note">' +
+    '<span class="board-tape board-tape--a" aria-hidden="true"></span>' +
+    '<span class="board-tape board-tape--b" aria-hidden="true"></span>' +
+    '<p class="deckle-bottom">NOTE: ' +
     escapeHtml(FRESH_BOARD_NOTE) +
-    "</p>" +
+    "</p></div>" +
     "<p>" +
     COPY.freshBoardFooterPrefix +
     " " +
@@ -300,9 +326,10 @@ function renderHome() {
     (window.matchMedia("(max-width: 599px)").matches ? COPY.heroSubheadPhone : COPY.heroSubhead) +
     "</p>" +
     "</div>" +
-    '<div class="hero-art" aria-hidden="true"><div class="top">MILK MARKS DAIRY</div>' +
+    '<div class="hero-art deckle-bottom" aria-hidden="true"><div class="top">MILK MARKS DAIRY</div>' +
     iconSvg("#milk", "") +
     '<div class="bottom">Whole Milk</div></div>' +
+    '<span class="tape tape--hero" aria-hidden="true"></span>' +
     '<div class="hero-actions"><a class="btn" href="#/ledger">' +
     COPY.heroPrimary +
     " " +
@@ -314,7 +341,7 @@ function renderHome() {
     "</section>" +
     featuredMilk() +
     rawMilkBlock(true) +
-    '<div class="section-head" id="shop"><h2>This week\'s goods</h2><a href="#/ledger">View all</a></div>' +
+    '<div class="section-head" id="shop"><h2>This week\'s goods</h2><a href="#/ledger">View all</a><span class="coffee coffee--home" aria-hidden="true"></span></div>' +
     filterChips("all") +
     '<section class="product-grid" style="margin-top:6px">' +
     goods.map(productCard).join("") +
@@ -323,6 +350,7 @@ function renderHome() {
     '<p class="stock-note" style="text-align:center;margin-top:1rem">Demo catalog. Prices are sample data.</p>';
   bindAdds(main);
   bindFilters("all", "");
+  placeHeroTape();
 }
 
 function renderLedger(categoryId, term) {
@@ -393,7 +421,7 @@ function renderProduct(id) {
     '<article class="product-detail" data-category="' +
     visualCategory(product) +
     '">' +
-    productLabel(product) +
+    productLabel(product, washStyle(visualCategory(product), product.id)) +
     "<div>" +
     '<p class="eyebrow product-kicker">' +
     visualMeta(product).label +
@@ -942,7 +970,8 @@ function renderConfirm(id) {
       ? money(order.summary.total) + " to pay the driver"
       : money(order.summary.total) + " to pay at pickup";
   main.innerHTML =
-    '<section class="ledger-page receipt-screen" id="order-receipt">' +
+    '<section class="ledger-page receipt-screen deckle-bottom" id="order-receipt">' +
+    '<span class="coffee coffee--receipt" aria-hidden="true"></span>' +
     "<header><h1>Milk Marks</h1>" +
     '<p class="num receipt-meta">Receipt ' +
     escapeHtml(order.number) +
@@ -1189,6 +1218,7 @@ document.getElementById("skip-link").addEventListener("click", (e) => {
   main.focus({ preventScroll: true });
 });
 window.addEventListener("hashchange", render);
+window.addEventListener("resize", placeHeroTape);
 window.addEventListener("storage", () => {
   updateCartCount();
   const hash = location.hash.replace(/^#/, "");
