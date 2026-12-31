@@ -22,6 +22,7 @@ button { font-family: inherit; }
   font: 700 .875rem/1.6 var(--font-mono);
   letter-spacing: .08em;
   padding: .35rem .75rem;
+  min-height: 1.6em;
 }
 
 .header-inner { min-height: 62px; }
@@ -581,7 +582,7 @@ button { font-family: inherit; }
 
 /* Round 2 polish */
 body { display: flex; flex-direction: column; min-height: 100dvh; }
-#main { flex: 1 0 auto; padding-block: 24px 48px; }
+#main { flex: 1 0 auto; padding-block: 24px 48px; min-height: calc(100dvh - 11rem); }
 #main h1, .pos-page h1 { margin: 0 0 16px; }
 #main h2, .pos-page h2 { margin: 32px 0 12px; }
 #main h1:first-child, #main h2:first-child, .pos-page h1:first-child { margin-top: 0; }

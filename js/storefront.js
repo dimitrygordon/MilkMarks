@@ -26,7 +26,7 @@ import {
   rawMilkNotice,
 } from "./copy.js";
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
-import { tapeMarkup, washStyle } from "./v2.js";
+import { armStorefrontDecor, tapeMarkup, varyAdjacentTapes, washStyle, watchCardWashes } from "./v2.js";
 import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import { openDialog } from "./a11y.js";
@@ -273,6 +273,18 @@ function placeHeroTape() {
   tape.style.left = Math.round(artBox.left - heroBox.left - 14) + "px";
   tape.style.top = Math.round(artBox.top - heroBox.top - 14) + "px";
   tape.style.right = "auto";
+}
+
+let heroTapeObserver = null;
+function watchHeroTape() {
+  if (heroTapeObserver) heroTapeObserver.disconnect();
+  const hero = document.querySelector(".hero");
+  const art = document.querySelector(".hero-art");
+  if (!hero || !art || !window.ResizeObserver) return;
+  heroTapeObserver = new ResizeObserver(() => placeHeroTape());
+  heroTapeObserver.observe(hero);
+  heroTapeObserver.observe(art);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeHeroTape());
 }
 
 function freshBoardHtml(asPage) {
@@ -1175,6 +1187,9 @@ function render() {
   });
   main.focus({ preventScroll: true });
   bindScrollCues();
+  watchCardWashes(main);
+  varyAdjacentTapes(main);
+  watchHeroTape();
 }
 
 function bindScrollCues() {
@@ -1239,3 +1254,4 @@ window.addEventListener("storage", () => {
   }
 });
 render();
+armStorefrontDecor();

@@ -122,7 +122,7 @@ body.v2::before { display: none; } /* replaces the v1 SVG noise */
   padding-bottom: 11px;
 }
 .v2 .hero-art.deckle-bottom .bottom { padding-bottom: 2px; }
-.v2 .hero-art.deckle-bottom::before { bottom: 7px; }
+.v2 .hero-art.deckle-bottom::before { bottom: 7px; border-bottom: 0; }
 @media (min-width: 768px) {
   .v2 .hero-art.deckle-bottom { height: auto; }
 }
@@ -160,6 +160,38 @@ body.v2 { overflow-x: clip; }
 @media (max-width: 767px) {
   .v2 #shop.section-head { margin-top: 52px; }
 }
+@media (max-width: 359px) {
+  .v2 .hero-main::before { width: calc(100% + 30px); }
+}
+@media (min-width: 768px) {
+  .v2 .hero-main::before { display: none; }
+  .v2 .hero h1 { position: relative; isolation: isolate; }
+  .v2 .hero h1::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: -24px;
+    top: -8px;
+    width: calc(100% + 24px);
+    height: calc(100% + 10px);
+    background: var(--wash-hero) center / 100% 100% no-repeat;
+    opacity: .32;
+    mix-blend-mode: multiply;
+    transform: rotate(-2deg);
+    pointer-events: none;
+  }
+}
+@media (min-width: 1361px) {
+  .v2 .coffee.coffee--home {
+    background-image: var(--coffee-full);
+    width: 88px;
+    height: 88px;
+    right: 0;
+    top: -85px;
+    transform: none;
+    opacity: .50;
+  }
+}
 /* Home coffee ring is a child of #shop.section-head; keep this override after .coffee. */
 
 /* Product cards: wash behind the label art, one tape strip on the top edge */
@@ -187,7 +219,7 @@ body.v2 { overflow-x: clip; }
   z-index: 3;
   width: 78px;
   height: 30px;
-  top: -12px;
+  top: -28px;
   background: var(--tape, var(--tape-kraft)) center / 100% 100% no-repeat;
   transform: rotate(var(--tape-rot, -3deg));
   filter: drop-shadow(0 1px 0 rgba(36, 30, 23, .12));
@@ -219,14 +251,9 @@ body.v2 { overflow-x: clip; }
 
 /* Deckle bottom edge for receipts and notes */
 .v2 .deckle-bottom {
-  -webkit-mask-image: linear-gradient(#000, #000), var(--deckle-bottom);
-  -webkit-mask-size: 100% calc(100% - 18px), 100% 20px;
-  -webkit-mask-position: top, bottom;
-  -webkit-mask-repeat: no-repeat;
-  mask-image: linear-gradient(#000, #000), var(--deckle-bottom);
-  mask-size: 100% calc(100% - 18px), 100% 20px;
-  mask-position: top, bottom;
-  mask-repeat: no-repeat;
+  -webkit-mask-image: none;
+  mask-image: none;
+  clip-path: polygon(0 0, 100% 0, 100.00% calc(100% - 8.37px), 99.58% calc(100% - 8.76px), 99.17% calc(100% - 9.21px), 98.74% calc(100% - 9.60px), 98.33% calc(100% - 9.94px), 97.91% calc(100% - 9.94px), 97.49% calc(100% - 9.94px), 97.08% calc(100% - 9.94px), 96.65% calc(100% - 9.89px), 96.23% calc(100% - 9.89px), 95.82% calc(100% - 9.89px), 95.40% calc(100% - 9.79px), 94.97% calc(100% - 9.65px), 94.56% calc(100% - 9.35px), 94.14% calc(100% - 9.11px), 93.73% calc(100% - 8.81px), 93.31% calc(100% - 8.52px), 92.88% calc(100% - 8.23px), 92.47% calc(100% - 7.93px), 92.05% calc(100% - 7.64px), 91.63% calc(100% - 7.54px), 91.22% calc(100% - 7.64px), 90.79% calc(100% - 7.39px), 90.38% calc(100% - 7.15px), 89.96% calc(100% - 6.75px), 89.54% calc(100% - 6.17px), 89.12% calc(100% - 5.58px), 88.70% calc(100% - 5.09px), 88.28% calc(100% - 4.40px), 87.87% calc(100% - 3.62px), 87.45% calc(100% - 2.78px), 87.03% calc(100% - 2.00px), 86.61% calc(100% - 2.20px), 86.19% calc(100% - 2.88px), 85.78% calc(100% - 3.52px), 85.36% calc(100% - 4.16px), 84.93% calc(100% - 4.11px), 84.52% calc(100% - 3.91px), 84.10% calc(100% - 3.67px), 83.68% calc(100% - 3.42px), 83.27% calc(100% - 3.67px), 82.84% calc(100% - 4.06px), 82.42% calc(100% - 6.75px), 82.01% calc(100% - 7.34px), 81.59% calc(100% - 7.44px), 81.17% calc(100% - 5.28px), 80.75% calc(100% - 5.33px), 80.33% calc(100% - 5.38px), 79.92% calc(100% - 5.82px), 79.50% calc(100% - 6.22px), 79.08% calc(100% - 6.66px), 78.66% calc(100% - 7.05px), 78.24% calc(100% - 7.25px), 77.83% calc(100% - 7.05px), 77.41% calc(100% - 6.80px), 76.98% calc(100% - 6.46px), 76.57% calc(100% - 5.73px), 76.15% calc(100% - 5.04px), 75.73% calc(100% - 4.30px), 75.32% calc(100% - 3.72px), 74.89% calc(100% - 3.62px), 74.48% calc(100% - 3.47px), 74.06% calc(100% - 3.37px), 73.64% calc(100% - 3.52px), 73.23% calc(100% - 3.47px), 72.80% calc(100% - 3.37px), 72.38% calc(100% - 3.32px), 71.97% calc(100% - 3.72px), 71.55% calc(100% - 4.89px), 71.13% calc(100% - 6.07px), 70.71% calc(100% - 7.20px), 70.29% calc(100% - 7.49px), 69.88% calc(100% - 6.80px), 69.46% calc(100% - 5.87px), 69.04% calc(100% - 4.25px), 68.62% calc(100% - 3.57px), 68.20% calc(100% - 3.62px), 67.78% calc(100% - 3.72px), 67.37% calc(100% - 3.76px), 66.94% calc(100% - 3.67px), 66.53% calc(100% - 3.57px), 66.11% calc(100% - 3.57px), 65.69% calc(100% - 3.57px), 65.27% calc(100% - 3.57px), 64.85% calc(100% - 4.06px), 64.43% calc(100% - 4.60px), 64.02% calc(100% - 5.09px), 63.60% calc(100% - 8.03px), 63.18% calc(100% - 8.57px), 62.76% calc(100% - 9.11px), 62.34% calc(100% - 9.65px), 61.92% calc(100% - 7.49px), 61.51% calc(100% - 7.64px), 61.09% calc(100% - 7.78px), 60.67% calc(100% - 8.08px), 60.25% calc(100% - 8.13px), 59.83% calc(100% - 8.13px), 59.42% calc(100% - 8.18px), 58.99% calc(100% - 8.23px), 58.58% calc(100% - 8.91px), 58.16% calc(100% - 9.65px), 57.74% calc(100% - 10.33px), 57.32% calc(100% - 10.92px), 56.90% calc(100% - 10.82px), 56.48% calc(100% - 10.58px), 56.07% calc(100% - 9.40px), 55.65% calc(100% - 8.47px), 55.23% calc(100% - 8.27px), 54.81% calc(100% - 8.13px), 54.39% calc(100% - 7.93px), 53.98% calc(100% - 7.39px), 53.56% calc(100% - 6.02px), 53.14% calc(100% - 4.65px), 52.72% calc(100% - 3.27px), 52.30% calc(100% - 2.59px), 51.88% calc(100% - 3.67px), 51.47% calc(100% - 5.09px), 51.05% calc(100% - 6.51px), 50.62% calc(100% - 7.29px), 50.21% calc(100% - 7.34px), 49.79% calc(100% - 7.39px), 49.38% calc(100% - 7.44px), 48.95% calc(100% - 7.29px), 48.53% calc(100% - 6.95px), 48.12% calc(100% - 6.61px), 47.70% calc(100% - 6.12px), 47.28% calc(100% - 6.31px), 46.86% calc(100% - 7.25px), 46.44% calc(100% - 8.18px), 46.02% calc(100% - 9.11px), 45.61% calc(100% - 9.11px), 45.19% calc(100% - 8.76px), 44.77% calc(100% - 8.42px), 44.35% calc(100% - 6.66px), 43.93% calc(100% - 6.07px), 43.52% calc(100% - 5.33px), 43.10% calc(100% - 5.14px), 42.68% calc(100% - 5.04px), 42.26% calc(100% - 7.59px), 41.84% calc(100% - 8.86px), 41.42% calc(100% - 10.19px), 41.01% calc(100% - 11.46px), 40.58% calc(100% - 11.61px), 40.17% calc(100% - 11.75px), 39.75% calc(100% - 11.85px), 39.33% calc(100% - 12.00px), 38.91% calc(100% - 9.99px), 38.49% calc(100% - 9.45px), 38.07% calc(100% - 8.96px), 37.66% calc(100% - 8.42px), 37.24% calc(100% - 7.74px), 36.82% calc(100% - 9.11px), 36.40% calc(100% - 8.42px), 35.98% calc(100% - 7.69px), 35.57% calc(100% - 6.80px), 35.15% calc(100% - 5.87px), 34.73% calc(100% - 5.09px), 34.31% calc(100% - 5.43px), 33.89% calc(100% - 6.07px), 33.48% calc(100% - 6.71px), 33.06% calc(100% - 7.15px), 32.63% calc(100% - 7.49px), 32.22% calc(100% - 7.69px), 31.80% calc(100% - 4.89px), 31.38% calc(100% - 5.09px), 30.96% calc(100% - 5.43px), 30.54% calc(100% - 5.92px), 30.12% calc(100% - 9.01px), 29.71% calc(100% - 9.01px), 29.29% calc(100% - 9.01px), 28.87% calc(100% - 8.96px), 28.45% calc(100% - 8.91px), 28.03% calc(100% - 8.86px), 27.62% calc(100% - 8.37px), 27.20% calc(100% - 7.59px), 26.77% calc(100% - 6.80px), 26.36% calc(100% - 6.02px), 25.94% calc(100% - 6.36px), 25.53% calc(100% - 7.39px), 25.11% calc(100% - 8.42px), 24.68% calc(100% - 9.45px), 24.27% calc(100% - 9.25px), 23.85% calc(100% - 8.67px), 23.43% calc(100% - 8.13px), 23.02% calc(100% - 7.54px), 22.59% calc(100% - 7.78px), 22.18% calc(100% - 8.23px), 21.76% calc(100% - 8.76px), 21.34% calc(100% - 9.06px), 20.92% calc(100% - 9.25px), 20.50% calc(100% - 9.45px), 20.08% calc(100% - 9.60px), 19.67% calc(100% - 7.39px), 19.25% calc(100% - 7.64px), 18.82% calc(100% - 7.88px), 18.41% calc(100% - 8.13px), 17.99% calc(100% - 10.73px), 17.58% calc(100% - 10.28px), 17.16% calc(100% - 9.89px), 16.73% calc(100% - 9.55px), 16.32% calc(100% - 9.30px), 15.90% calc(100% - 9.65px), 15.48% calc(100% - 9.99px), 15.07% calc(100% - 10.33px), 14.64% calc(100% - 10.68px), 14.22% calc(100% - 10.82px), 13.81% calc(100% - 11.02px), 13.39% calc(100% - 11.22px), 12.97% calc(100% - 11.02px), 12.55% calc(100% - 10.09px), 12.13% calc(100% - 9.16px), 11.72% calc(100% - 8.23px), 11.30% calc(100% - 7.98px), 10.88% calc(100% - 8.62px), 10.46% calc(100% - 9.16px), 10.04% calc(100% - 9.75px), 9.62% calc(100% - 9.94px), 9.21% calc(100% - 7.34px), 8.78% calc(100% - 7.25px), 8.37% calc(100% - 6.95px), 7.95% calc(100% - 6.66px), 7.53% calc(100% - 6.41px), 7.12% calc(100% - 8.67px), 6.69% calc(100% - 8.42px), 6.28% calc(100% - 8.13px), 5.86% calc(100% - 7.83px), 5.44% calc(100% - 7.54px), 5.02% calc(100% - 7.25px), 4.60% calc(100% - 6.85px), 4.18% calc(100% - 6.85px), 3.77% calc(100% - 7.44px), 3.35% calc(100% - 8.03px), 2.93% calc(100% - 8.72px), 2.51% calc(100% - 9.40px), 2.09% calc(100% - 10.09px), 1.68% calc(100% - 10.77px), 1.26% calc(100% - 10.97px), 0.83% calc(100% - 11.07px), 0.42% calc(100% - 11.22px), 0.00% calc(100% - 11.36px));
 }
 
 /* POS sun mode: faint grain only, washes only behind tile icons */
@@ -261,9 +288,6 @@ body.v2.pos::after {
   background-repeat: no-repeat;
   background-blend-mode: multiply;
 }
-body.v2.pos.washes-ready .pos-tile .tile-art {
-  background-image: var(--wash, var(--wash-dairy));
-}
 
 .v2 #shop.section-head { position: relative; isolation: isolate; z-index: 2; }
 .v2 .coffee.coffee--home {
@@ -280,15 +304,21 @@ body.v2.pos.washes-ready .pos-tile .tile-art {
 @media (prefers-reduced-transparency: reduce) {
   body.v2 { background-image: none; }
   body.v2.pos::after { display: none; }
-  .v2 .hero-main::before, .v2 .coffee, .v2 .product-art::after, .v2 .pos-wash { display: none; }
-  .v2 .tape, .v2 .board-tape { opacity: .85; }
+  .v2 .hero-main::before, .v2 .hero h1::before, .v2 .coffee, .v2 .product-art::after, .v2 .art-oval::before, .v2 .pos-wash { display: none; }
+  .v2 .tape, .v2 .board-tape { display: none; }
+  .v2 .hero-art.deckle-bottom { clip-path: none; }
+  .v2 .deckle-bottom {
+    -webkit-mask-image: none;
+    mask-image: none;
+    clip-path: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .v2 .tape, .v2 .hero-main::before { transition: none; }
 }
 @media print {
   body.v2 { background-image: none !important; }
-  .v2 .tape, .v2 .board-tape, .v2 .hero-main::before, .v2 .hero .eyebrow::before, .v2 .coffee, .v2 .product-art::after { display: none !important; }
+  .v2 .tape, .v2 .board-tape, .v2 .hero-main::before, .v2 .hero h1::before, .v2 .hero .eyebrow::before, .v2 .coffee, .v2 .product-art::after, .v2 .art-oval::before { display: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .v2 .hero .eyebrow::before { display: none; }
@@ -303,36 +333,48 @@ body.v2.pos.washes-ready .pos-tile .tile-art {
 .v2 .product-detail[data-category="meat"] .product-art { --wash: var(--wash-meat); }
 .v2 .product-detail[data-category="hive"] .product-art { --wash: var(--wash-hive); }
 .v2 .product-detail[data-category="market"] .product-art { --wash: var(--wash-market); }
-.v2 .product-art::after { inset: 22% 8% 12% 8%; }
+.v2 .art-oval { position: relative; isolation: isolate; }
+.v2 .product-art::after { content: none; }
+.v2 .art-oval::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -5px -8px;
+  background: var(--wash, var(--wash-dairy)) center / contain no-repeat;
+  opacity: .38;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.v2 .art-oval svg { position: relative; z-index: 1; }
 
 /* Hero tear stays at least 12px below the Whole Milk label baseline. */
 .v2 .hero-art.deckle-bottom { padding-bottom: 22px; }
 .v2 .hero-art.deckle-bottom .bottom { padding-bottom: 14px; }
 
-.v2 .fresh-board { padding-bottom: 72px; }
+.v2 .fresh-board { padding-bottom: 72px; overflow: clip; }
 .v2 .coffee--fresh {
   background-image: var(--coffee-partial);
   width: 108px;
   height: 120px;
-  right: -86px;
+  right: -54px;
   bottom: 4px;
   top: auto;
   opacity: .42;
 }
 .v2 .coffee--receipt {
   background-image: var(--coffee-full);
-  width: 108px;
-  height: 108px;
+  width: 96px;
+  height: 96px;
   right: 14px;
-  bottom: 22px;
+  bottom: 18px;
   opacity: .42;
 }
 .v2 .coffee--eod {
   background-image: var(--coffee-drip);
-  width: 86px;
-  height: 118px;
+  width: 73px;
+  height: 100px;
   right: 16px;
-  bottom: 12px;
+  bottom: 16px;
   opacity: .42;
 }
 .v2 .board-note {
@@ -340,6 +382,13 @@ body.v2.pos.washes-ready .pos-tile .tile-art {
   margin-top: 28px;
   padding-top: 22px;
 }
+.v2 .board-note > p.deckle-bottom {
+  background: var(--paper-2);
+  margin: 0;
+  padding: 28px 16px 28px;
+  box-shadow: 0 1px 0 rgba(36, 30, 23, .08), 0 8px 18px rgba(36, 30, 23, .08);
+}
+.v2 .board-note .board-tape { top: 5px; }
 .v2 .board-tape--a {
   background-image: var(--tape-kraft);
   left: 18px;
@@ -350,16 +399,19 @@ body.v2.pos.washes-ready .pos-tile .tile-art {
   right: 22px;
   transform: rotate(3deg);
 }
+@media (max-width: 359px) {
+  .v2 .board-tape--b { display: none; }
+}
 .v2 .board-note > p.deckle-bottom,
 .v2 .receipt-screen.deckle-bottom,
 .v2 .ledger-page.deckle-bottom {
   padding-bottom: 28px;
 }
-.v2 .receipt-screen.deckle-bottom { padding-bottom: 148px; }
-.v2 .day-summary { padding-bottom: 156px; }
+.v2 .receipt-screen.deckle-bottom { padding-bottom: 128px; }
+.v2 .day-summary { padding-bottom: 140px; }
 
 @media (prefers-reduced-transparency: reduce) {
-  body.v2.pos.washes-ready .pos-tile .tile-art { background-image: none; }
+  body.v2.pos .pos-tile .tile-art { background-image: none; }
 }
 @media print {
   body.v2.pos::after,
@@ -375,3 +427,33 @@ body.v2.pos.washes-ready .pos-tile .tile-art {
 }
 
 html:has(body.v2) { overflow-x: clip; }
+
+/* Hold decorative downloads until fonts and first paint have finished. */
+body.v2:not(.decor-ready) { background-image: none; }
+body.v2:not(.decor-ready) .hero-main::before,
+body.v2:not(.decor-ready) .hero h1::before,
+body.v2:not(.decor-ready) .hero .eyebrow::before,
+body.v2:not(.decor-ready) .art-oval::before { background-image: none; }
+.v2 .product-card:not(.wash-ready) .art-oval::before,
+.v2 .product-detail:not(.wash-ready) .art-oval::before { background-image: none; }
+.v2 .product-card:not(.tape-ready) .tape { background-image: none; }
+body.v2:not(.decor-ready) .tape,
+body.v2:not(.decor-ready) .board-tape,
+body.v2:not(.decor-ready) .coffee { background-image: none; }
+body.v2:not(.decor-ready) .deckle-bottom {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+body.v2.pos .pos-tile .tile-art { background-image: none; }
+body.v2.pos.wash-dairy .pos-tile[data-category="dairy"] .tile-art,
+body.v2.pos.wash-eggs .pos-tile[data-category="eggs"] .tile-art,
+body.v2.pos.wash-meat .pos-tile[data-category="meat"] .tile-art,
+body.v2.pos.wash-hive .pos-tile[data-category="hive"] .tile-art,
+body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-art {
+  background-image: var(--wash, var(--wash-dairy));
+}
+@media (prefers-reduced-transparency: reduce) {
+  body.v2.pos .pos-tile .tile-art { background-image: none; }
+  .v2 .tape, .v2 .board-tape { display: none; }
+}

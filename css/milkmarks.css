@@ -37,9 +37,9 @@
   --cat-market-bg: #E0E3CF;
   --cat-market-pattern: #C8CDB3;
 
-  --font-display: "DM Serif Display", Georgia, "Times New Roman", serif;
-  --font-body: "Libre Caslon Text", Georgia, "Times New Roman", serif;
-  --font-mono: "Courier Prime", "Courier New", Courier, monospace;
+  --font-display: "DM Serif Display", "DM Serif Display Fallback", Georgia, "Times New Roman", serif;
+  --font-body: "Libre Caslon Text", "Libre Caslon Text Fallback", Georgia, "Times New Roman", serif;
+  --font-mono: "Courier Prime", "Courier Prime Fallback", "Courier New", Courier, monospace;
 
   --text-xs: .8125rem;
   --text-sm: .9375rem;

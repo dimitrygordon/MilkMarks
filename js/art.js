@@ -166,7 +166,7 @@ export function productLabel(product, wash) {
   const meta = visualMeta(product);
   return (
     '<div class="product-art" aria-hidden="true"' +
-    (wash ? ' style="' + wash + '"' : "") +
+    (wash ? ' data-wash="' + wash + '"' : "") +
     ">" +
     '<div class="art-top"><span>' +
     meta.short +

@@ -34,13 +34,80 @@ export function tapeMarkup(productId) {
   );
 }
 
+export function varyAdjacentTapes(root) {
+  const tapes = [...(root || document).querySelectorAll(".product-card .tape")];
+  for (let i = 1; i < tapes.length; i++) {
+    const prev = tapes[i - 1].style.getPropertyValue("--tape");
+    const cur = tapes[i].style.getPropertyValue("--tape");
+    if (prev && prev === cur) {
+      const next = TAPES[(TAPES.indexOf(cur) + 1) % TAPES.length];
+      tapes[i].style.setProperty("--tape", next);
+    }
+  }
+}
+
 export function washStyle(category, productId) {
   const shape = WASH_SHAPES[decorHash(productId) % WASH_SHAPES.length];
-  return "--wash:var(--wash-" + category + "-" + shape + ")";
+  return category + "-" + shape;
+}
+
+function afterFirstPaint(fn) {
+  requestAnimationFrame(() => requestAnimationFrame(fn));
+}
+
+let washObserver = null;
+
+export function watchCardWashes(root) {
+  if (!document.body.classList.contains("decor-ready")) return;
+  const scope = root || document;
+  if (!washObserver) {
+    washObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("wash-ready");
+          entry.target.classList.add("tape-ready");
+          const art = entry.target.querySelector(".product-art");
+          if (art && art.dataset.wash) art.style.setProperty("--wash", "var(--wash-" + art.dataset.wash + ")");
+          washObserver.unobserve(entry.target);
+        }
+      },
+      { rootMargin: "80px 0px" }
+    );
+  }
+  scope.querySelectorAll(".product-card, .product-detail").forEach((el) => {
+    if (!el.classList.contains("wash-ready")) washObserver.observe(el);
+  });
+}
+
+export function armStorefrontDecor() {
+  afterFirstPaint(() => {
+    document.body.classList.add("decor-ready");
+    watchCardWashes(document);
+  });
+}
+
+function markVisiblePosWashes() {
+  if (!document.body.classList.contains("decor-ready")) return;
+  document.querySelectorAll(".pos-tile").forEach((tile) => {
+    const box = tile.getBoundingClientRect();
+    if (box.bottom < 0 || box.top > window.innerHeight || box.height < 1) return;
+    const cat = tile.dataset.category;
+    if (cat) document.body.classList.add("wash-" + cat);
+  });
 }
 
 export function armPosWashes() {
-  const ready = () => document.body.classList.add("washes-ready");
-  if (window.requestIdleCallback) window.requestIdleCallback(ready, { timeout: 1500 });
-  else window.setTimeout(ready, 500);
+  afterFirstPaint(() => {
+    document.body.classList.add("decor-ready");
+    markVisiblePosWashes();
+  });
+  const refresh = () => markVisiblePosWashes();
+  window.addEventListener("scroll", refresh, { passive: true });
+  window.addEventListener("resize", refresh);
+  const host = document.getElementById("pos-main");
+  if (host && window.MutationObserver) {
+    new MutationObserver(refresh).observe(host, { childList: true, subtree: true });
+  }
+  document.addEventListener("click", refresh);
 }

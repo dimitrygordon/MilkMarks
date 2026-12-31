@@ -1,0 +1,121 @@
+/* Self-hosted latin faces. Fallbacks are metric-matched so a late swap does not shift layout. */
+@font-face {
+  font-family: "DM Serif Display";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/dm-serif-display-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Serif Display";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/dm-serif-display-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Libre Caslon Text";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/libre-caslon-text-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Libre Caslon Text";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/libre-caslon-text-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Libre Caslon Text";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/libre-caslon-text-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Courier Prime";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/courier-prime-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Courier Prime";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/courier-prime-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "DM Serif Display Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
+  size-adjust: 109.76%;
+  ascent-override: 103.6%;
+  descent-override: 33.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DM Serif Display Fallback";
+  font-style: italic;
+  font-weight: 400;
+  src: local("Georgia Italic"), local("Times New Roman Italic"), local("Liberation Serif Italic");
+  size-adjust: 106.05%;
+  ascent-override: 103.6%;
+  descent-override: 33.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Libre Caslon Text Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Georgia"), local("Times New Roman"), local("Liberation Serif");
+  size-adjust: 116.87%;
+  ascent-override: 97%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Libre Caslon Text Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Georgia Bold"), local("Times New Roman Bold"), local("Liberation Serif Bold");
+  size-adjust: 119.76%;
+  ascent-override: 97%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Libre Caslon Text Fallback";
+  font-style: italic;
+  font-weight: 400;
+  src: local("Georgia Italic"), local("Times New Roman Italic"), local("Liberation Serif Italic");
+  size-adjust: 117.2%;
+  ascent-override: 97%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Courier Prime Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Courier New"), local("Liberation Mono");
+  size-adjust: 99.92%;
+  ascent-override: 78.13%;
+  descent-override: 34.18%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Courier Prime Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Courier New Bold"), local("Liberation Mono Bold");
+  size-adjust: 99.92%;
+  ascent-override: 78.13%;
+  descent-override: 34.18%;
+  line-gap-override: 0%;
+}
