@@ -156,9 +156,11 @@ body.v2 { overflow-x: clip; }
   height: 36px;
 }
 .v2 .section-head { position: relative; isolation: isolate; }
-/* Leave a small clear strip above the weekly goods heading for the coffee ring */
 @media (max-width: 767px) {
-  .v2 #shop.section-head { margin-top: 52px; }
+  .v2 #shop.section-head { margin-top: 88px; }
+}
+@media (min-width: 768px) {
+  .v2 #shop.section-head { margin-top: 104px; }
 }
 @media (max-width: 359px) {
   .v2 .hero-main::before { width: calc(100% + 30px); }
@@ -181,8 +183,6 @@ body.v2 { overflow-x: clip; }
     pointer-events: none;
   }
 }
-/* Home coffee ring is a child of #shop.section-head; keep this override after .coffee. */
-
 /* Product cards: wash behind the label art, one tape strip on the top edge */
 .v2 .product-card { position: relative; overflow: visible; background-color: var(--paper-light); }
 .v2 .product-art { position: relative; overflow: hidden; }
@@ -307,30 +307,25 @@ body.v2.pos::after {
 
 .v2 #shop.section-head { position: relative; isolation: isolate; z-index: 2; }
 .v2 .coffee.coffee--home {
-  background-image: var(--coffee-partial);
-  opacity: .68;
-  width: 88px;
-  height: 97px;
-  right: -20px;
-  top: -87px;
-  transform: rotate(90deg);
-  z-index: 2;
+  background-image: var(--coffee-full);
+  left: auto;
+  bottom: auto;
+  pointer-events: none;
+  top: -77px;
+  right: -8px;
+  width: 64px;
+  height: 64px;
+  transform: rotate(-6deg);
+  opacity: .50;
+  mix-blend-mode: multiply;
+  z-index: 0;
 }
 @media (min-width: 768px) {
   .v2 .coffee.coffee--home {
-    top: -36px;
-    right: -104px;
-  }
-}
-@media (min-width: 1361px) {
-  .v2 .coffee.coffee--home {
-    background-image: var(--coffee-full);
-    width: 88px;
-    height: 88px;
-    right: -96px;
-    top: -28px;
-    transform: none;
-    opacity: .50;
+    top: -92px;
+    right: 0;
+    width: 80px;
+    height: 80px;
   }
 }
 
@@ -372,8 +367,12 @@ body.v2.pos::after {
 .v2 .product-detail[data-category="market"] .product-art { --wash: var(--wash-market); }
 .v2 .art-oval { position: relative; isolation: isolate; }
 @media (max-width: 359px) {
-  .v2 .product-card .art-oval { overflow: hidden; }
+  .v2 .product-card .product-art { aspect-ratio: auto; min-height: 152px; padding-left: 6px; padding-right: 6px; }
+  .v2 .product-card .art-oval { flex: 0 0 56px; height: 56px; min-height: 56px; width: 88px; margin: 4px 0; overflow: hidden; }
   .v2 .product-card .art-oval::before { inset: 0; }
+  .v2 .product-card .art-bottom { letter-spacing: .02em; padding: 2px 0; }
+  .v2 .featured { padding-top: 22px; }
+  .v2 .category-scroll + .product-grid { margin-top: 24px; }
 }
 .v2 .product-art::after { content: none; }
 .v2 .art-oval::before {
@@ -394,11 +393,12 @@ body.v2.pos::after {
 
 .v2 .fresh-board { padding-bottom: 72px; overflow: clip; }
 .v2 .coffee--fresh {
-  background-image: var(--coffee-partial);
-  width: 108px;
-  height: 120px;
-  right: -54px;
-  bottom: 4px;
+  background-image: var(--coffee-full);
+  width: 64px;
+  height: 64px;
+  right: 12px;
+  bottom: 6px;
+  transform: rotate(-6deg);
   top: auto;
   opacity: .42;
 }
