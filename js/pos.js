@@ -1,7 +1,7 @@
 import { SHOP, getCategory, getProduct, searchProducts, visualCategory } from "./catalog.js";
 import { COPY, bottlesOutFooter, lowStockLine, rawMilkNotice } from "./copy.js";
 import { SPRITE, VISUAL, iconHref, iconSvg, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
+import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import {
   endOfDaySummary,
@@ -289,21 +289,19 @@ function cartPanel(summary) {
     (state.cartOpen ? "true" : "false") +
     '" aria-label="Current sale">' +
     '<div class="pos-cart">' +
-    '<div class="cart-head-pos"><h1>Current sale</h1><span>No. ' +
+    '<div class="cart-head-pos">' +
+    (state.cartOpen
+      ? '<button class="btn btn--secondary" type="button" id="back-products" aria-label="Back to products">Back</button>'
+      : "") +
+    "<h1>Current sale</h1><span class=\"sale-no\">No. " +
     nextSaleNo() +
     "</span></div>" +
-    (state.cartOpen
-      ? '<p><button class="btn btn--secondary" type="button" id="back-products">Back to products</button></p>'
-      : "") +
     '<div class="pos-cart-scroll">' +
     (summary.lines.length
       ? '<table class="cart-table"><thead><tr><th>Item</th><th style="text-align:center">Qty</th><th class="right">Amount</th></tr></thead><tbody>' +
         rows +
         "</tbody></table>"
       : "<p>" + COPY.emptyCart + "</p>") +
-    '<div class="ledger-running"><span>Running total</span><span>' +
-    money(summary.total) +
-    "</span></div>" +
     (summary.lines.some((l) => getProduct(l.id) && getProduct(l.id).rawMilk)
       ? '<aside class="notice"><strong>' +
         COPY.rawMilkTitle +
@@ -353,9 +351,9 @@ function cartPanel(summary) {
     iconSvg("#icon-phone") +
     "Venmo</button></div>" +
     '<div class="cart-actions">' +
-    '<button class="btn btn--secondary" type="button" id="hold">Hold sale</button>' +
-    '<button class="btn btn--secondary" type="button" id="other">Other payment</button>' +
-    '<button class="btn btn--secondary" type="button" id="clear">Clear sale</button></div>' +
+    '<button class="btn btn--secondary" type="button" id="hold" aria-label="Hold sale">Hold</button>' +
+    '<button class="btn btn--secondary" type="button" id="other" aria-label="Other payment">Other</button>' +
+    '<button class="btn btn--secondary" type="button" id="clear" aria-label="Clear sale">Clear</button></div>' +
     (state.held
       ? '<p style="margin-top:.75rem"><button class="btn" type="button" id="resume">Resume held sale</button></p>'
       : "") +
@@ -397,6 +395,23 @@ function renderRegister() {
     money(summary.total) +
     "</button></div>";
   bindRegister();
+  bindPosScrollCues();
+}
+
+function bindPosScrollCues() {
+  document.querySelectorAll(".category-scroll, .pos-tabs, .pos-cart-scroll").forEach((row) => {
+    const sync = () => {
+      if (row.classList.contains("pos-cart-scroll")) {
+        const dock = document.querySelector(".pos-pay-dock");
+        if (dock) dock.classList.toggle("is-end", row.scrollTop + row.clientHeight >= row.scrollHeight - 2);
+        return;
+      }
+      const more = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+      row.classList.toggle("has-more", more);
+    };
+    row.addEventListener("scroll", sync, { passive: true });
+    sync();
+  });
 }
 
 function bindRegister() {
@@ -539,16 +554,21 @@ function openSettings() {
     formatDate(new Date()) +
     " · Booth 01</p>" +
     '<p><a class="btn btn--secondary" href="index.html">Storefront</a></p>' +
-    '<button class="btn btn--secondary" type="button" id="lefty" role="switch" aria-checked="' +
+    '<button class="lefty-row" type="button" id="lefty" role="switch" aria-checked="' +
     (state.leftHanded ? "true" : "false") +
-    '">Left-handed layout</button>' +
+    '"><span>Left-handed layout</span><span class="lefty-state"><span class="lefty-switch" aria-hidden="true"></span><span class="lefty-label">' +
+    (state.leftHanded ? "✓ On" : "Off") +
+    "</span></span></button>" +
     '<button class="btn" type="button" id="settings-close">Close</button>' +
     "</div></div>";
   document.getElementById("settings-close").onclick = closeModal;
   document.getElementById("lefty").onclick = () => {
     state.leftHanded = !state.leftHanded;
-    closeModal();
+    const btn = document.getElementById("lefty");
+    btn.setAttribute("aria-checked", state.leftHanded ? "true" : "false");
+    btn.querySelector(".lefty-label").textContent = state.leftHanded ? "✓ On" : "Off";
     render();
+    openSettings();
   };
   armDialog(".modal");
 }
@@ -632,14 +652,20 @@ function startTender(tender) {
 function openCashModal(summary) {
   modalRoot.innerHTML =
     '<div class="modal" role="dialog" aria-labelledby="cash-title"><div class="modal-card">' +
-    '<h2 id="cash-title">Cash</h2><p class="cash-due">Amount due ' +
+    '<h2 id="cash-title">Cash</h2><p class="cash-due"><span>Amount due</span><span>' +
     money(summary.total) +
-    "</p>" +
+    "</span></p>" +
     '<div class="quick-cash">' +
     '<button class="btn btn--secondary" type="button" data-cash="exact">Exact</button>' +
-    '<button class="btn btn--secondary" type="button" data-cash="20">$20</button>' +
-    '<button class="btn btn--secondary" type="button" data-cash="40">$40</button>' +
-    '<button class="btn btn--secondary" type="button" data-cash="100">$100</button>' +
+    '<button class="btn btn--secondary" type="button" data-cash="20"' +
+    (summary.total > 20 ? " disabled" : "") +
+    ">$20</button>" +
+    '<button class="btn btn--secondary" type="button" data-cash="40"' +
+    (summary.total > 40 ? " disabled" : "") +
+    ">$40</button>" +
+    '<button class="btn btn--secondary" type="button" data-cash="100"' +
+    (summary.total > 100 ? " disabled" : "") +
+    ">$100</button>" +
     "</div>" +
     '<div class="field"><label for="cash">Amount tendered</label>' +
     '<input class="input" id="cash" type="number" min="0" step="0.01" inputmode="decimal"></div>' +
@@ -837,7 +863,7 @@ function receiptMarkup(sale) {
       dateShort +
       '</td><td class="col-item" data-label="Item">Bottle return credit</td><td class="col-qty numeric" data-label="Qty">' +
       sale.summary.bottlesReturned +
-      '</td><td class="col-unit numeric" data-label="Each">' +
+      '</td><td class="col-unit numeric" data-label="Each">-' +
       money(SHOP.bottleDeposit) +
       '</td><td class="col-amount numeric" data-label="Amount">-' +
       money(sale.summary.bottleCredit) +
@@ -855,9 +881,10 @@ function receiptMarkup(sale) {
   return (
     '<section class="ledger-page" id="print-receipt">' +
     "<header><h1>Milk Marks</h1>" +
-    '<p class="num">Receipt ' +
+    '<p class="num receipt-meta">Receipt ' +
     sale.number +
-    " · " +
+    "</p>" +
+    '<p class="num receipt-meta">' +
     formatDate(created) +
     " · Booth</p>" +
     "<p>" +
@@ -871,9 +898,6 @@ function receiptMarkup(sale) {
     credit +
     discount +
     "</tbody></table>" +
-    '<p class="num">Running total: ' +
-    money(sale.summary.total) +
-    "</p>" +
     '<dl class="totals"><div><dt>Subtotal</dt><dd>' +
     money(sale.summary.subtotal) +
     "</dd></div>" +
@@ -939,23 +963,29 @@ function renderOrders() {
     headerHtml() +
     '<div class="pos-page"><h1>Orders to pack</h1>' +
     (orders.length
-      ? orders
+      ? '<div class="orders-grid">' +
+        orders
           .map((o) => {
             const items = o.summary.lines
               .map((l) => escapeHtml(l.name + " · " + stockCountLabel(l.qty, l.unit)))
               .join("<br>");
+            const status = o.status === "packed" ? "Packed" : o.status === "fulfilled" ? "Done" : "New";
+            const day = SHOP.pickupDays.find((d) => d.label === o.pickupDay || (d.date && formatDayDate(d.date) === o.pickupDay));
             return (
               '<article class="order-card">' +
               "<h2>No. " +
               escapeHtml(o.number) +
-              "</h2>" +
+              ' <span class="order-status">' +
+              (status === "New" ? "" : "✓ ") +
+              escapeHtml(status) +
+              "</span></h2>" +
               "<p>" +
               escapeHtml(o.customer.first + " " + o.customer.last) +
               " · " +
               escapeHtml(o.customer.phone || "") +
               "</p>" +
               "<p>" +
-              escapeHtml(o.pickupDay) +
+              escapeHtml(day && day.date ? formatDayDate(day.date) : o.pickupDay) +
               "</p>" +
               (o.customer.address ? "<p>Address: " + escapeHtml(o.customer.address) + "</p>" : "") +
               (o.notes ? "<p>Note: " + escapeHtml(o.notes) + "</p>" : "") +
@@ -964,8 +994,6 @@ function renderOrders() {
               "</p>" +
               "<p>Total " +
               money(o.summary.total) +
-              " · " +
-              escapeHtml(o.status === "packed" ? "Packed" : o.status === "fulfilled" ? "Done" : "New") +
               "</p>" +
               '<div class="cart-actions"><button class="btn btn--secondary" data-status="' +
               o.id +
@@ -975,7 +1003,8 @@ function renderOrders() {
               '" data-to="fulfilled">Done</button></div></article>'
             );
           })
-          .join("")
+          .join("") +
+        "</div>"
       : "<p>No online orders in this browser yet.</p>") +
     "</div>";
   root.querySelectorAll("[data-status]").forEach((btn) => {
@@ -1016,18 +1045,20 @@ function renderInventory() {
     .join("");
   root.innerHTML =
     headerHtml() +
-    '<div class="pos-page"><h1>Shared inventory</h1>' +
+    '<div class="pos-page inventory-page"><h1>Shared inventory</h1>' +
     "<p>Counts are shared with the storefront in this browser.</p>" +
-    '<div class="field inventory-tax"><label for="tax-rate">Tax rate, written as a decimal (7% is 0.07)</label><input class="input" id="tax-rate" type="number" min="0" max="0.15" step="0.01" value="' +
-    getSettings().taxRate +
+    '<div class="field inventory-tax"><label for="tax-rate">Sales tax (%)</label><input class="input" id="tax-rate" type="number" min="0" max="15" step="0.1" value="' +
+    Math.round(getSettings().taxRate * 1000) / 10 +
     '"></div>' +
+    '<p class="inventory-status" id="inventory-status" role="status"></p>' +
     '<table class="ledger-table"><thead><tr><th>Item</th><th>On hand</th><th>Set</th></tr></thead><tbody>' +
     rows +
     "</tbody></table>" +
     '<p><button class="btn btn--secondary" id="reset-inv" type="button">Reset demo stock</button></p></div>';
   document.getElementById("tax-rate").onchange = (e) => {
-    saveSettings({ taxRate: Number(e.target.value) || 0 });
-    toast("Saved. Tax rate written down.");
+    saveSettings({ taxRate: (Number(e.target.value) || 0) / 100 });
+    const status = document.getElementById("inventory-status");
+    if (status) status.textContent = "✓ Saved. Tax rate written down.";
   };
   root.querySelectorAll("[data-stock]").forEach((input) => {
     input.onchange = () => setStock(input.dataset.stock, input.value);
@@ -1136,7 +1167,7 @@ function renderEod() {
     headerHtml() +
     '<div class="pos-page">' +
     markup +
-    '<p class="no-print"><button class="btn" id="print-eod" type="button">Print ledger page</button></p></div>';
+    '<p class="no-print eod-print"><button class="btn" id="print-eod" type="button">Print ledger page</button></p></div>';
   printRoot.innerHTML = markup.replace('id="eod-screen"', 'id="eod-page"');
   printRoot.classList.add("day-summary");
   document.getElementById("print-eod").onclick = () => printDocument("day");
@@ -1181,6 +1212,7 @@ function render() {
   else if (state.view === "inventory") renderInventory();
   else if (state.view === "eod") renderEod();
   revealActiveTab();
+  bindPosScrollCues();
 }
 
 window.addEventListener("storage", () => {

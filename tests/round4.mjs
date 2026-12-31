@@ -68,7 +68,9 @@ try {
   const pos = await browser.newPage();
   pos.on("pageerror", (err) => fail("pageerror " + err.message));
   for (const [width, height] of [
+    [320, 568],
     [390, 844],
+    [768, 1024],
     [1280, 800],
     [1440, 900],
   ]) {
@@ -202,7 +204,7 @@ try {
   await shop.goto(BASE + "/#/item/raw-milk-half", { waitUntil: "networkidle0" });
   const sizes = await shop.evaluate(() =>
     [...document.querySelectorAll(".size-picker .chip")].map((el) => ({
-      text: el.textContent.replace(/\s+/g, " ").trim(),
+      text: el.textContent.replace(/\s+/g, " ").trim().toLowerCase(),
       href: el.getAttribute("href"),
       current: el.getAttribute("aria-current") === "true",
       h: el.getBoundingClientRect().height,
@@ -235,7 +237,7 @@ try {
   }));
   if (!quart.price.includes("$4.00") || !quart.price.includes("quart")) fail("quart page did not show its price and unit");
   if (!quart.stock.includes("10")) fail("quart page did not show its own stock");
-  if (!quart.current.includes("quart")) fail("quart chip was not selected");
+  if (!quart.current.toLowerCase().includes("quart")) fail("quart chip was not selected");
   await shop.click("#add");
   const cartHasQuart = await shop.evaluate(() => {
     const cart = JSON.parse(localStorage.getItem("milkmarks.cart.v1") || "{}");
@@ -293,6 +295,17 @@ try {
   const narrow = await browser.newPage();
   await narrow.setViewport({ width: 320, height: 568 });
   await narrow.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  const headerHit = await narrow.evaluate(() => {
+    const brand = document.querySelector(".pos-header .brand").getBoundingClientRect();
+    const sync = document.querySelector(".pos-righthead .sync");
+    const settings = document.getElementById("settings-btn-phone").getBoundingClientRect();
+    const syncBox = sync && getComputedStyle(sync).display !== "none" ? sync.getBoundingClientRect() : null;
+    return {
+      brandSettings: brand.right > settings.left + 1,
+      brandSync: !!(syncBox && brand.right > syncBox.left + 1),
+    };
+  });
+  if (headerHit.brandSettings || headerHit.brandSync) fail("320px POS header overlaps");
   const overflow = await narrow.evaluate(() => ({
     inner: window.innerWidth,
     scroll: document.documentElement.scrollWidth,
@@ -300,6 +313,55 @@ try {
   }));
   if (overflow.scroll > overflow.inner + 1) fail("320px POS page is wider than the viewport: " + overflow.scroll);
   if (overflow.names.length) fail("320px POS names overflow: " + overflow.names.join(", "));
+  const broken = await narrow.evaluate(() => {
+    const problems = [];
+    for (const tile of document.querySelectorAll(".tile-name")) {
+      const node = [...tile.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!node) continue;
+      const text = node.textContent;
+      const re = /\S+/g;
+      let match;
+      while ((match = re.exec(text))) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const tops = [...range.getClientRects()].map((r) => Math.round(r.top));
+        if (new Set(tops).size > 1) problems.push(match[0]);
+      }
+    }
+    return problems;
+  });
+  if (broken.length) fail("POS tile broke a word: " + broken.join(", "));
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1280, 800],
+    [1440, 900],
+  ]) {
+    await narrow.setViewport({ width, height });
+    await narrow.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+    const wide = await narrow.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    if (wide) fail(width + "px POS page is wider than the viewport");
+    const tileBreaks = await narrow.evaluate(() => {
+      const problems = [];
+      for (const tile of document.querySelectorAll(".tile-name")) {
+        const node = [...tile.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!node) continue;
+        const text = node.textContent;
+        const re = /\S+/g;
+        let match;
+        while ((match = re.exec(text))) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const tops = [...range.getClientRects()].map((r) => Math.round(r.top));
+          if (new Set(tops).size > 1) problems.push(match[0]);
+        }
+      }
+      return problems;
+    });
+    if (tileBreaks.length) fail(width + "px POS tile broke a word: " + tileBreaks.join(", "));
+  }
 
   await narrow.setViewport({ width: 1280, height: 800 });
   await narrow.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
@@ -345,6 +407,21 @@ try {
     for (const problem of overlaps) fail(width + "px end of day: " + problem);
   }
   await narrow.close();
+
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [768, 1024],
+    [1280, 800],
+    [1440, 900],
+  ]) {
+    await shop.setViewport({ width, height });
+    for (const path of ["/", "/#/ledger", "/#/item/raw-milk-half", "/#/pickup", "/#/farm", "/#/settle"]) {
+      await shop.goto(BASE + path, { waitUntil: "networkidle0" });
+      const wide = await shop.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      if (wide) fail(width + "px storefront overflow on " + path);
+    }
+  }
 
   await shop.setViewport({ width: 1280, height: 800 });
   await shop.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });

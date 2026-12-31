@@ -23,8 +23,8 @@ GitHub Pages can serve the same files. Keep `CNAME` as `milkmarks.com`. Do not m
 
 - Browse, search, and filter the ledger
 - Product pages with placeholder ink-stamp art
-- Your Tab cart drawer, bottle deposit, and bottle return credit
-- Settle Up checkout: farm stand, farmers market, or local delivery
+- Your tab cart drawer, bottle deposit, and bottle return credit
+- Settle up checkout: farm stand, farmers market, or local delivery
 - Order confirmation receipt
 - Booth register: tap to add, weight entry, discounts, tax, cash change, card stub, Venmo/other
 - Shared inventory in `localStorage`

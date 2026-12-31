@@ -25,7 +25,7 @@ import {
   rawMilkNotice,
 } from "./copy.js";
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, formatQty, money, qtyLabel, setError, stockCountLabel } from "./format.js";
+import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import { openDialog } from "./a11y.js";
 import {
@@ -47,10 +47,14 @@ const toastEl = document.getElementById("toast");
 const liveEl = document.getElementById("live");
 
 document.getElementById("sprite-root").innerHTML = SPRITE;
-document.getElementById("demo-banner").textContent =
-  window.matchMedia("(max-width: 599px)").matches
-    ? "Demo farm · Sample prices and dates"
-    : "Demo farm. Prices, days, times, and places are sample data.";
+function syncDemoBanner() {
+  document.getElementById("demo-banner").textContent =
+    window.matchMedia("(max-width: 599px)").matches
+      ? "Demo farm · Sample prices and dates"
+      : "Demo farm. Prices, days, times, and places are sample data.";
+}
+syncDemoBanner();
+window.matchMedia("(max-width: 599px)").addEventListener("change", syncDemoBanner);
 
 function toast(msg) {
   toastEl.textContent = msg;
@@ -73,7 +77,12 @@ function stockNote(product) {
   return "On the shelf: " + stockCountLabel(stock, product.soldByWeight ? "lb" : product.unit);
 }
 
-function rawMilkBlock() {
+function rawMilkBlock(compact) {
+  if (compact) {
+    return (
+      '<aside class="notice notice--compact" role="note"><span class="notice-icon" aria-hidden="true">i</span><p>Raw milk is not pasteurized. Keep cold at 40°F or below.</p></aside>'
+    );
+  }
   return (
     '<aside class="notice" role="note"><strong>' +
     COPY.rawMilkTitle +
@@ -81,6 +90,25 @@ function rawMilkBlock() {
     escapeHtml(rawMilkNotice(SHOP)) +
     "</p></aside>"
   );
+}
+
+function formatStockLeft(stock) {
+  const n = Number(stock) || 0;
+  return (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)) + " left";
+}
+
+function dayLabel(day) {
+  if (!day) return "";
+  if (day.date) return formatDayDate(day.date);
+  return day.label || "";
+}
+
+function orderDayLabel(order) {
+  const stored = order && order.pickupDay;
+  const match = SHOP.pickupDays.find((d) => d.label === stored || d.id === (order && order.pickupDayId));
+  if (match && match.date) return formatDayDate(match.date);
+  if (stored && /^[A-Z][a-z]{2}, /.test(stored)) return stored;
+  return stored || "";
 }
 
 function filterChips(active) {
@@ -146,9 +174,9 @@ function productCard(product) {
       ? '<button class="btn btn--secondary" type="button" disabled>Sold out</button>'
       : '<button class="btn btn--secondary" type="button" data-add="' +
         product.id +
-        '" aria-label="Add to Order ' +
+        '" aria-label="Add to order ' +
         escapeHtml(product.name) +
-        '">Add to Order</button>') +
+        '">Add to order</button>') +
     "</div></div></article>"
   );
 }
@@ -170,6 +198,7 @@ function bindFilters(active, term) {
       location.hash = id === "all" ? "#/ledger" : "#/ledger/" + id;
     });
   });
+  bindScrollCues();
   const search = document.getElementById("shop-search");
   if (search) {
     search.addEventListener("input", () => {
@@ -203,7 +232,7 @@ function featuredMilk() {
         (stock > 0
       ? '<button class="btn" type="button" data-add="' +
         product.id +
-        '" aria-label="Add to Order raw whole milk">Add to Order</button>'
+        '" aria-label="Add to order raw whole milk">Add to order</button>'
       : '<button class="btn" type="button" disabled>Sold out</button>') +
     "</div></section>"
   );
@@ -253,7 +282,7 @@ function renderHome() {
     '<div class="eyebrow">From the farm ledger</div>' +
     "<h1>Fresh off the farm<br><em>and on the books.</em></h1>" +
     "<p>" +
-    COPY.heroSubhead +
+    (window.matchMedia("(max-width: 599px)").matches ? COPY.heroSubheadPhone : COPY.heroSubhead) +
     "</p>" +
     "</div>" +
     '<div class="hero-art" aria-hidden="true"><div class="top">MILK MARKS DAIRY</div>' +
@@ -269,7 +298,7 @@ function renderHome() {
     "</a></div>" +
     "</section>" +
     featuredMilk() +
-    rawMilkBlock() +
+    rawMilkBlock(true) +
     '<div class="section-head" id="shop"><h2>This week\'s goods</h2><a href="#/ledger">View all</a></div>' +
     filterChips("all") +
     '<section class="product-grid" style="margin-top:6px">' +
@@ -287,11 +316,12 @@ function renderLedger(categoryId, term) {
   const products = searchProducts(q, cat);
   const stall = getCategory(cat);
   main.innerHTML =
+    '<p class="breadcrumb"><a class="text-link home-link" href="#/">Home</a></p>' +
     '<div class="section-head"><h1>' +
     (stall ? escapeHtml(stall.name) : "The Shop") +
-    '</h1><a class="text-link home-link" href="#/">Home</a></div>' +
+    "</h1></div>" +
     (stall ? "<p>" + escapeHtml(stall.blurb) + "</p>" : "") +
-    (cat === "dairy" || cat === "shares" || cat === "all" ? rawMilkBlock() : "") +
+    (cat === "dairy" || cat === "shares" || cat === "all" ? rawMilkBlock(true) : "") +
     '<div class="field"><label for="shop-search">Search products</label>' +
     '<input class="input" id="shop-search" type="search" placeholder="Milk, eggs, honey" value="' +
     escapeHtml(q) +
@@ -315,17 +345,19 @@ function milkSizePicker(product) {
         const current = item.id === product.id;
         const stock = getStock(item.id);
         return (
-          '<a class="chip" href="#/item/' +
+          '<a class="chip' +
+          (stock <= 0 ? " chip--soldout" : "") +
+          '" href="#/item/' +
           item.id +
           '"' +
           (current ? ' aria-current="true" aria-selected="true"' : "") +
-          ">" +
-          escapeHtml(item.unit) +
-          " · " +
+          "><span>" +
+          escapeHtml(item.unit.charAt(0).toUpperCase() + item.unit.slice(1)) +
+          "</span><span>" +
           money(item.price) +
-          " · " +
-          escapeHtml(stockCountLabel(stock, item.unit)) +
-          "</a>"
+          "</span><span>" +
+          (stock <= 0 ? "! Sold out" : escapeHtml(formatStockLeft(stock))) +
+          "</span></a>"
         );
       })
       .join("") +
@@ -348,7 +380,7 @@ function renderProduct(id) {
     '">' +
     productLabel(product) +
     "<div>" +
-    '<p class="eyebrow">' +
+    '<p class="eyebrow product-kicker">' +
     visualMeta(product).label +
     " · " +
     visualMeta(product).num +
@@ -534,7 +566,7 @@ function closeCart() {
 function updateCartCount() {
   const n = cartCount(getCart());
   document.getElementById("cart-count").textContent = String(n);
-  document.getElementById("btn-cart").setAttribute("aria-label", "Your Tab, " + n + " items");
+  document.getElementById("btn-cart").setAttribute("aria-label", "Your tab, " + n + " items");
 }
 
 function bindCheckoutSummaryQty() {
@@ -632,9 +664,9 @@ function renderCheckout() {
     "</h1>" +
     '<div class="checkout-grid"><form class="sheet-block" id="checkout-form">' +
     "<h2>Pickup or delivery</h2>" +
-    '<label class="choice"><input type="radio" name="method" value="pickup" checked><span class="choice-copy">Farm stand pickup</span><span class="selected-mark">✓ Selected</span></label>' +
-    '<label class="choice"><input type="radio" name="method" value="market"><span class="choice-copy">Farmers market pickup<small>Check off your name on the clipboard</small></span><span class="selected-mark">✓ Selected</span></label>' +
-    '<label class="choice"><input type="radio" name="method" value="delivery"><span class="choice-copy">Local delivery</span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="method" value="pickup" checked><span class="choice-copy"><strong>Farm stand pickup</strong><small>Wednesday or Saturday, 8am to 1pm</small></span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="method" value="market"><span class="choice-copy"><strong>Farmers market pickup</strong><small>Check off your name on the clipboard</small></span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="method" value="delivery"><span class="choice-copy"><strong>Local delivery</strong><small>Thursday route through Willow Creek</small></span><span class="selected-mark">✓ Selected</span></label>' +
     '<div class="field"><label for="day-select">Day</label><select class="input" name="day" id="day-select"></select></div>' +
     '<div class="name-row"><div class="field"><label for="first">First name</label><input class="input" id="first" name="first" required autocomplete="given-name"></div>' +
     '<div class="field"><label for="last">Last name</label><input class="input" id="last" name="last" required autocomplete="family-name"></div></div>' +
@@ -649,8 +681,8 @@ function renderCheckout() {
     '<div class="field" id="note-field"><label for="driver-note">Note for the driver (optional)</label><textarea class="input" id="driver-note" name="driverNote" rows="2"></textarea></div>' +
     "<h2>How you'll pay</h2>" +
     "<p>This is a demo. Nobody gets charged.</p>" +
-    '<label class="choice"><input type="radio" name="pay" value="pickup" checked><span class="choice-copy" id="pay-pickup-label">Pay when you pick up</span><span class="selected-mark">✓ Selected</span></label>' +
-    '<label class="choice"><input type="radio" name="pay" value="card"><span class="choice-copy">Demo card</span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="pay" value="pickup" checked><span class="choice-copy"><strong id="pay-pickup-label">Pay when you pick up</strong><small>Pay at the stand or to the driver</small></span><span class="selected-mark">✓ Selected</span></label>' +
+    '<label class="choice"><input type="radio" name="pay" value="card"><span class="choice-copy"><strong>Demo card</strong><small>Nobody gets charged</small></span><span class="selected-mark">✓ Selected</span></label>' +
     '<label class="choice"><input type="checkbox" name="decline" id="decline"><span class="choice-copy">Try a declined card</span></label>' +
     (hasRawMilk(base.lines) ? rawMilkBlock() : "") +
     '<p class="field-error" id="checkout-error" role="alert"></p>' +
@@ -675,7 +707,7 @@ function renderCheckout() {
           ? SHOP.pickupDays.filter((d) => d.id === "sat-market")
           : SHOP.pickupDays.filter((d) => d.id === "wed-stand" || d.id === "sat-stand");
     daySelect.innerHTML = days
-      .map((d) => '<option value="' + d.id + '">' + escapeHtml(d.label) + "</option>")
+      .map((d) => '<option value="' + d.id + '">' + escapeHtml(dayLabel(d)) + "</option>")
       .join("");
     const addressField = document.getElementById("address-field");
     addressField.style.display = method === "delivery" ? "grid" : "none";
@@ -804,7 +836,7 @@ function renderCheckout() {
         note: form.driverNote ? form.driverNote.value.trim() : "",
         },
         fulfillment: method,
-        pickupDay: day.label,
+        pickupDay: dayLabel(day),
         notes: form.driverNote ? form.driverNote.value.trim() : "",
         payment,
         deliveryFee: fee,
@@ -880,7 +912,7 @@ function renderConfirm(id) {
   const created = new Date(order.createdAt);
   const method = order.fulfillment;
   const paid = order.payment.status === "succeeded";
-  const weekday = (order.pickupDay || "").split(",")[0];
+  const weekday = orderDayLabel(order);
   const dueLine =
     order.fulfillment === "delivery"
       ? money(order.summary.total) + " to pay the driver"
@@ -888,9 +920,10 @@ function renderConfirm(id) {
   main.innerHTML =
     '<section class="ledger-page receipt-screen" id="order-receipt">' +
     "<header><h1>Milk Marks</h1>" +
-    '<p class="num">Receipt ' +
+    '<p class="num receipt-meta">Receipt ' +
     escapeHtml(order.number) +
-    " · " +
+    "</p>" +
+    '<p class="num receipt-meta">' +
     formatDate(created) +
     " · Online</p></header>" +
     "<h2>" +
@@ -903,9 +936,6 @@ function renderConfirm(id) {
     escapeHtml(confirmSmallLine(order.number, formatDate(created), created.toLocaleDateString("en-US", { month: "long" }))) +
     "</p>" +
     receiptTable(order.summary, created.toLocaleDateString("en-US", { month: "short", day: "numeric" })) +
-    '<p class="num">Running total: ' +
-    money(order.summary.total) +
-    "</p>" +
     totalsHtml(order.summary) +
     (paid
       ? '<p style="margin-top:1.5rem"><span class="stamp stamp--paid">PAID</span></p>'
@@ -946,7 +976,7 @@ function renderPage() {
               "</a><br>" +
               escapeHtml(o.customer.first + " " + o.customer.last) +
               "</td><td>" +
-              escapeHtml(o.pickupDay) +
+              escapeHtml(orderDayLabel(o)) +
               '</td><td class="numeric">' +
               money(o.summary.total) +
               "</td></tr>"
@@ -965,7 +995,7 @@ function renderPage() {
               "</strong></p><p>" +
               escapeHtml(o.customer.first + " " + o.customer.last) +
               "</p><p>" +
-              escapeHtml(o.pickupDay) +
+              escapeHtml(orderDayLabel(o)) +
               "</p></article>"
           )
           .join("") +
@@ -975,13 +1005,16 @@ function renderPage() {
 
 function renderFarm() {
   main.innerHTML =
-    '<div class="prose farm-page"><p class="eyebrow">Our Farm</p><h1>' +
+    '<section class="ledger-page ruled-page farm-page"><p class="eyebrow">Our Farm</p><h1>' +
     COPY.aboutTitle +
     "</h1>" +
+    '<div class="farm-intro">' +
+    '<div class="farm-copy">' +
+    aboutParagraphs(SHOP).map((p) => "<p>" + escapeHtml(p) + "</p>").join("") +
+    "</div>" +
     '<div class="farm-art" aria-hidden="true">' +
     iconSvg("#milk", "farm-bottle") +
-    "</div>" +
-    aboutParagraphs(SHOP).map((p) => "<p>" + escapeHtml(p) + "</p>").join("") +
+    "</div></div>" +
     '<div class="farm-cats">' +
     CATEGORIES.map((c) => {
       const icons = { dairy: "#milk", eggs: "#egg", meat: "#steer", hive: "#honey", pantry: "#jar", garden: "#basket", wash: "#jar", shares: "#milk" };
@@ -998,12 +1031,13 @@ function renderFarm() {
         "</span></span></a>"
       );
     }).join("") +
-    "</div></div>";
+    "</div></section>";
 }
 
 function renderPickup() {
   main.innerHTML =
-    '<div class="prose"><p class="eyebrow">Pickup</p><h1>Pickup and delivery</h1>' +
+    '<section class="pickup-layout ledger-page ruled-page">' +
+    '<div class="pickup-copy"><h1>Pickup and delivery</h1>' +
     "<h2>" +
     COPY.pickupTitle +
     "</h2><p>" +
@@ -1018,20 +1052,39 @@ function renderPickup() {
     escapeHtml(depositExplainer(SHOP)) +
     "</p>" +
     rawMilkBlock() +
-    "</div>";
+    "</div>" +
+    '<aside class="pickup-facts"><h2>Stand facts</h2><dl>' +
+    "<div><dt>Pickup days</dt><dd>" +
+    escapeHtml(SHOP.pickupDaysHours) +
+    "</dd></div>" +
+    "<div><dt>Delivery day</dt><dd>" +
+    escapeHtml(SHOP.deliveryDay) +
+    "</dd></div>" +
+    "<div><dt>Delivery fee</dt><dd>$" +
+    SHOP.deliveryFee.toFixed(0) +
+    "</dd></div>" +
+    "<div><dt>Free delivery</dt><dd>$" +
+    SHOP.deliveryFreeOver.toFixed(0) +
+    " or more</dd></div>" +
+    "<div><dt>Bottle deposit</dt><dd>$" +
+    SHOP.bottleDeposit.toFixed(0) +
+    "</dd></div>" +
+    "</dl></aside></section>";
 }
 
 function renderFresh() {
-  main.innerHTML = freshBoardHtml(true) + rawMilkBlock();
+  main.innerHTML = freshBoardHtml(true) + rawMilkBlock(true);
 }
 
 function renderNotFound() {
   main.innerHTML =
+    '<section class="ledger-page ruled-page notfound-page">' +
+    iconSvg("#milk", "farm-bottle") +
     "<h1>Not in the ledger</h1><p>" +
     COPY.notFound +
-    '</p><p><a class="btn" href="#/">' +
+    '</p><div class="notfound-actions"><a class="btn" href="#/">' +
     COPY.heroPrimary +
-    "</a></p>";
+    '</a><a class="btn btn--secondary" href="#/ledger">Shop</a></div></section>';
 }
 
 function render() {
@@ -1068,6 +1121,18 @@ function render() {
     else a.removeAttribute("aria-current");
   });
   main.focus({ preventScroll: true });
+  bindScrollCues();
+}
+
+function bindScrollCues() {
+  document.querySelectorAll(".category-scroll, .pos-tabs").forEach((row) => {
+    const sync = () => {
+      const more = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+      row.classList.toggle("has-more", more);
+    };
+    row.addEventListener("scroll", sync, { passive: true });
+    sync();
+  });
 }
 
 const navMenuBtn = document.getElementById("nav-menu-btn");

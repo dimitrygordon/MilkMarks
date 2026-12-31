@@ -21,10 +21,10 @@ export const SHOP = {
   weekOf: "December 28, 2026",
   stateRule: "demo farm-direct pickup, state rule still to confirm",
   pickupDays: [
-    { id: "wed-stand", label: "Wednesday, farm stand", detail: "8am to 1pm, County Road 12" },
-    { id: "sat-stand", label: "Saturday, farm stand", detail: "8am to 1pm, County Road 12" },
-    { id: "thu-delivery", label: "Thursday, local delivery", detail: "Willow Creek route" },
-    { id: "sat-market", label: "Saturday, farmers market", detail: "Town square booth" },
+    { id: "wed-stand", date: "2026-12-30", label: "Wednesday, farm stand", detail: "8am to 1pm, County Road 12" },
+    { id: "sat-stand", date: "2027-01-02", label: "Saturday, farm stand", detail: "8am to 1pm, County Road 12" },
+    { id: "thu-delivery", date: "2026-12-31", label: "Thursday, local delivery", detail: "Willow Creek route" },
+    { id: "sat-market", date: "2027-01-02", label: "Saturday, farmers market", detail: "Town square booth" },
   ],
 };
 

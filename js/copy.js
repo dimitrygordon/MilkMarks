@@ -6,23 +6,24 @@ export const COPY = {
   heroHeadline: "Fresh off the farm and on the books.",
   heroSubhead:
     "Raw milk, pastured eggs, grass-fed beef, honey, and whatever came in from the garden this week. Order online, pick it up at the farm stand, and bring your bottles back.",
-  heroPrimary: "Open the Ledger",
-  heroSecondary: "See What's Fresh",
+  heroPrimary: "Open the ledger",
+  heroSecondary: "See what's fresh",
+  heroSubheadPhone: "Raw milk, eggs, beef, honey, and garden goods.",
   aboutTitle: "About the farm",
-  freshTitle: "What's Fresh This Week",
+  freshTitle: "What's fresh this week",
   freshBoardFooterPrefix: "Updated",
   freshBoardFooterSuffix: "mornings, after chores.",
   pickupTitle: "Pickup",
   deliveryTitle: "Delivery",
   depositTitle: "The bottle deposit",
   rawMilkTitle: "Raw milk notice",
-  cartTitle: "Your Tab",
-  checkoutButton: "Settle Up",
-  addToOrder: "Add to Order",
+  cartTitle: "Your tab",
+  checkoutButton: "Settle up",
+  addToOrder: "Add to order",
   emptyCart: "Nothing on the books yet.",
   soldOut: "All gone this week. Check back Monday.",
   accountTitle: "Your Page in the Ledger",
-  orderHistory: "Past Entries",
+  orderHistory: "Past entries",
   notFound: "This page isn't in the ledger. Somebody tore it out or never wrote it.",
   confirmHeadline: "You're on the books.",
   confirmAlt: "Entered and accounted for.",
@@ -128,7 +129,7 @@ export function confirmBody(firstName, method, day) {
 }
 
 export function confirmSmallLine(orderNo, dateLabel, monthName) {
-  return "Order no. " + orderNo + " · Entered " + dateLabel + " in the " + monthName + " ledger";
+  return "Entered in the " + (monthName || "December") + " ledger";
 }
 
 export function bottlesOutFooter(count) {
