@@ -55,6 +55,11 @@ function afterFirstPaint(fn) {
   requestAnimationFrame(() => requestAnimationFrame(fn));
 }
 
+function whenIdle(fn) {
+  if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 1600 });
+  else window.setTimeout(fn, 400);
+}
+
 let washObserver = null;
 
 export function watchCardWashes(root) {
@@ -98,7 +103,7 @@ function markVisiblePosWashes() {
 }
 
 export function armPosWashes() {
-  afterFirstPaint(() => {
+  whenIdle(() => {
     document.body.classList.add("decor-ready");
     markVisiblePosWashes();
   });

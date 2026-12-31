@@ -280,13 +280,36 @@ body.v2.pos::after {
 .v2 .pos-tile[data-category="meat"] { --wash: var(--wash-meat); }
 .v2 .pos-tile[data-category="hive"] { --wash: var(--wash-hive); }
 .v2 .pos-tile[data-category="market"] { --wash: var(--wash-market); }
-.v2 .pos-tile .tile-art {
+.v2 .pos-tile .tile-mid { position: relative; isolation: isolate; }
+.v2 .pos-tile svg.tile-art {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+  background-image: none;
+}
+.v2 .pos-tile .tile-wash {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 50%;
+  width: 64px;
+  height: 80px;
+  transform: translateY(-50%);
   background-color: var(--cat-bg);
   background-image: none;
   background-size: 150% 150%;
   background-position: center;
   background-repeat: no-repeat;
   background-blend-mode: multiply;
+  pointer-events: none;
+}
+@media (max-width: 599px) {
+  .v2 .pos-tile .tile-wash {
+    top: 0;
+    width: 100%;
+    height: 56px;
+    transform: none;
+  }
 }
 
 .v2 #shop.section-head { position: relative; isolation: isolate; z-index: 2; }
@@ -445,15 +468,15 @@ body.v2:not(.decor-ready) .deckle-bottom {
   mask-image: none;
 }
 
-body.v2.pos .pos-tile .tile-art { background-image: none; }
-body.v2.pos.wash-dairy .pos-tile[data-category="dairy"] .tile-art,
-body.v2.pos.wash-eggs .pos-tile[data-category="eggs"] .tile-art,
-body.v2.pos.wash-meat .pos-tile[data-category="meat"] .tile-art,
-body.v2.pos.wash-hive .pos-tile[data-category="hive"] .tile-art,
-body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-art {
+body.v2.pos .pos-tile .tile-wash { background-image: none; }
+body.v2.pos.wash-dairy .pos-tile[data-category="dairy"] .tile-wash,
+body.v2.pos.wash-eggs .pos-tile[data-category="eggs"] .tile-wash,
+body.v2.pos.wash-meat .pos-tile[data-category="meat"] .tile-wash,
+body.v2.pos.wash-hive .pos-tile[data-category="hive"] .tile-wash,
+body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-wash {
   background-image: var(--wash, var(--wash-dairy));
 }
 @media (prefers-reduced-transparency: reduce) {
-  body.v2.pos .pos-tile .tile-art { background-image: none; }
+  body.v2.pos .pos-tile .tile-wash { background-image: none; }
   .v2 .tape, .v2 .board-tape { display: none; }
 }

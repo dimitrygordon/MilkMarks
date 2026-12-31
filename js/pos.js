@@ -237,6 +237,7 @@ function tileHtml(product) {
     (soldOut ? '<span class="in-cart">SOLD OUT</span>' : "") +
     "</span>" +
     '<span class="tile-mid">' +
+    '<span class="tile-wash" aria-hidden="true"></span>' +
     iconSvg(iconHref(product), "tile-art") +
     '<span class="tile-name">' +
     escapeHtml(product.name) +
