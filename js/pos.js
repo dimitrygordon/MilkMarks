@@ -1,7 +1,7 @@
 import { SHOP, getCategory, getProduct, searchProducts, visualCategory } from "./catalog.js";
 import { COPY, bottlesOutFooter, lowStockLine, rawMilkNotice } from "./copy.js";
 import { SPRITE, VISUAL, iconHref, iconSvg, visualMeta } from "./art.js";
-import { escapeHtml, formatDateLong, money, todayISO } from "./format.js";
+import { escapeHtml, formatDate, money, qtyLabel, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import {
   endOfDaySummary,
@@ -28,8 +28,7 @@ const toastEl = document.getElementById("toast");
 const liveEl = document.getElementById("live");
 
 document.getElementById("sprite-root").innerHTML = SPRITE;
-document.getElementById("demo-banner").textContent =
-  "MARKET REGISTER  ·  SAMPLE CATALOG  ·  DEMO MODE, NO REAL CHARGE";
+document.getElementById("demo-banner").textContent = "Demo register · No real charge";
 
 const state = {
   view: "register",
@@ -151,12 +150,12 @@ function printDocument(mode) {
 }
 
 function headerHtml() {
-  const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const date = formatDate(new Date());
   return (
     '<header class="pos-header dark no-print">' +
     '<div class="pos-lefthead"><a class="brand" href="index.html" style="text-decoration:none">Milk Marks</a>' +
     '<span class="mode">Market register</span></div>' +
-    '<div class="pos-righthead"><span class="sync">Catalog synced</span>' +
+    '<div class="pos-righthead"><span class="sync">Books up to date</span>' +
     '<span class="mode">' +
     date +
     " · Booth 01</span>" +
@@ -166,9 +165,7 @@ function headerHtml() {
     tabBtn("orders", "Orders") +
     tabBtn("inventory", "Inventory") +
     tabBtn("eod", "End of day") +
-    '<button class="chip" type="button" id="lefty" aria-pressed="' +
-    (state.leftHanded ? "true" : "false") +
-    '">Left handed</button></div>'
+    '<button class="chip" type="button" id="settings-btn">Settings</button></div>'
   );
 }
 
@@ -255,25 +252,32 @@ function cartPanel(summary) {
         " / " +
         escapeHtml(line.unit) +
         "</small></td><td>" +
-        '<div class="stepper" role="group" aria-label="Quantity of ' +
-        escapeHtml(line.name) +
-        '"><button type="button" data-dec="' +
-        line.id +
-        '" aria-label="Decrease ' +
-        escapeHtml(line.name) +
-        '">-</button><output>' +
-        line.qty +
-        '</output><button type="button" data-inc="' +
-        line.id +
-        '" aria-label="Increase ' +
-        escapeHtml(line.name) +
-        '">+</button></div></td><td class="right">' +
+        (line.soldByWeight
+          ? '<button class="btn btn--secondary weight-btn" type="button" data-weigh="' +
+            line.id +
+            '">' +
+            escapeHtml(line.qty + " lb") +
+            "</button>"
+          : '<div class="stepper" role="group" aria-label="Quantity of ' +
+            escapeHtml(line.name) +
+            '"><button type="button" data-dec="' +
+            line.id +
+            '" aria-label="Decrease ' +
+            escapeHtml(line.name) +
+            '">−</button><output>' +
+            line.qty +
+            '</output><button type="button" data-inc="' +
+            line.id +
+            '" aria-label="Increase ' +
+            escapeHtml(line.name) +
+            '">+</button></div>') +
+        '</td><td class="right">' +
         money(line.amount) +
         "</td></tr>"
       );
     })
     .join("");
-  const itemCount = summary.lines.reduce((s, l) => s + l.qty, 0);
+  const itemCount = summary.lines.length;
   return (
     '<aside class="pos-register" data-open="' +
     (state.cartOpen ? "true" : "false") +
@@ -289,20 +293,9 @@ function cartPanel(summary) {
     (summary.lines.length
       ? '<table class="cart-table"><thead><tr><th>Item</th><th style="text-align:center">Qty</th><th class="right">Amount</th></tr></thead><tbody>' +
         rows +
-        (summary.deposit
-          ? '<tr class="deposit"><td colspan="2">Glass deposit (' +
-            summary.bottlesOut +
-            " × " +
-            money(SHOP.bottleDeposit) +
-            ')</td><td class="right">' +
-            money(summary.deposit) +
-            "</td></tr>"
-          : "") +
         "</tbody></table>"
       : "<p>" + COPY.emptyCart + "</p>") +
-    '<div class="ledger-running"><span>Running total · ' +
-    itemCount +
-    " items</span><span>" +
+    '<div class="ledger-running"><span>Running total</span><span>' +
     money(summary.total) +
     "</span></div>" +
     (summary.lines.some((l) => getProduct(l.id) && getProduct(l.id).rawMilk)
@@ -369,7 +362,7 @@ function cartPanel(summary) {
 function renderRegister() {
   const products = searchProducts(state.query, state.category);
   const summary = ticketSummary();
-  const itemCount = summary.lines.reduce((s, l) => s + l.qty, 0);
+  const itemCount = summary.lines.length;
   root.innerHTML =
     headerHtml() +
     '<main class="pos-layout" id="pos-layout"' +
@@ -380,7 +373,7 @@ function renderRegister() {
     ">" +
     '<div class="searchbar"><label class="searchwrap"><span class="sr-only">Search products</span>' +
     iconSvg("#icon-search") +
-    '<input class="input" id="pos-search" type="search" placeholder="Search products or enter SKU" value="' +
+    '<input class="input" id="pos-search" type="search" placeholder="Find goods" value="' +
     escapeHtml(state.query) +
     '"></label>' +
     '<button class="btn btn--secondary" type="button" id="custom">Custom item</button></div>' +
@@ -397,8 +390,6 @@ function renderRegister() {
     ) +
     "</main>" +
     '<div class="pos-phone-bar no-print"><button class="btn btn--block" type="button" id="view-sale">View sale · ' +
-    itemCount +
-    " items · " +
     money(summary.total) +
     "</button></div>";
   bindRegister();
@@ -412,13 +403,13 @@ function bindRegister() {
       render();
     };
   });
-  const lefty = document.getElementById("lefty");
-  if (lefty) {
-    lefty.onclick = () => {
-      state.leftHanded = !state.leftHanded;
-      render();
-    };
+  const settingsBtn = document.getElementById("settings-btn");
+  if (settingsBtn) {
+    settingsBtn.onclick = openSettings;
   }
+  root.querySelectorAll("[data-weigh]").forEach((btn) => {
+    btn.onclick = () => openWeightModal(getProduct(btn.dataset.weigh), lineQty(btn.dataset.weigh));
+  });
   root.querySelectorAll("[data-cat]").forEach((btn) => {
     btn.onclick = () => {
       state.category = btn.dataset.cat;
@@ -532,7 +523,29 @@ function bindRegister() {
   if (state.cartOpen) armDialog(".pos-register");
 }
 
-function openWeightModal(product) {
+function openSettings() {
+  modalRoot.innerHTML =
+    '<div class="modal" role="dialog" aria-labelledby="settings-title"><div class="modal-card settings-panel">' +
+    '<h2 id="settings-title">Settings</h2>' +
+    '<p>' +
+    formatDate(new Date()) +
+    " · Booth 01</p>" +
+    '<p><a class="btn btn--secondary" href="index.html">Storefront</a></p>' +
+    '<button class="btn btn--secondary" type="button" id="lefty" role="switch" aria-checked="' +
+    (state.leftHanded ? "true" : "false") +
+    '">Left-handed layout</button>' +
+    '<button class="btn" type="button" id="settings-close">Close</button>' +
+    "</div></div>";
+  document.getElementById("settings-close").onclick = closeModal;
+  document.getElementById("lefty").onclick = () => {
+    state.leftHanded = !state.leftHanded;
+    closeModal();
+    render();
+  };
+  armDialog(".modal");
+}
+
+function openWeightModal(product, currentQty) {
   modalRoot.innerHTML =
     '<div class="modal" role="dialog" aria-labelledby="weight-title"><div class="modal-card">' +
     '<h2 id="weight-title">Weigh ' +
@@ -543,14 +556,19 @@ function openWeightModal(product) {
     getStock(product.id) +
     " lb</p>" +
     '<div class="field"><label for="weight-input">Pounds</label>' +
-    '<input class="input" id="weight-input" type="number" min="0.1" step="0.05" value="1.00" inputmode="decimal"></div>' +
+    '<input class="input" id="weight-input" type="number" min="0.1" step="0.05" value="' +
+    (currentQty || "1.00") +
+    '" inputmode="decimal"></div>' +
     '<div class="cart-actions"><button class="btn" id="weight-ok" type="button">Enter weight</button>' +
     '<button class="btn btn--secondary" id="weight-cancel" type="button">Cancel</button></div></div></div>';
   document.getElementById("weight-cancel").onclick = closeModal;
   document.getElementById("weight-ok").onclick = () => {
     const qty = Number(document.getElementById("weight-input").value);
     closeModal();
-    if (qty > 0) addLine(product, qty);
+    if (qty > 0) {
+      if (currentQty) setLineQty(product.id, qty);
+      else addLine(product, qty);
+    }
   };
   armDialog(".modal");
 }
@@ -632,11 +650,11 @@ function openCashModal(summary) {
 function openCardModal(summary) {
   modalRoot.innerHTML =
     '<div class="modal" role="dialog" aria-labelledby="card-title"><div class="modal-card">' +
-    '<h2 id="card-title">Card stub</h2>' +
-    "<p>Demo mode, no real charge. Card waits for mock terminal confirmation.</p>" +
+    '<h2 id="card-title">Card payment</h2>' +
+    "<p>Demo card. Nobody gets charged.</p>" +
     '<label class="choice"><input type="checkbox" id="decline"' +
     (state.decline ? " checked" : "") +
-    "> Simulate card decline</label>" +
+    "> Try a declined card</label>" +
     '<p class="field-error" id="card-error" role="alert"></p>' +
     '<div class="cart-actions"><button class="btn" id="card-ok" type="button">Confirm card</button>' +
     '<button class="btn btn--secondary" id="card-cancel" type="button">Cancel</button></div></div></div>';
@@ -689,7 +707,7 @@ async function finishSale(summary, tender, extra) {
     });
     if (intent.status === "declined") {
       const err = document.getElementById("card-error");
-      if (err) err.textContent = "Error: " + intent.message;
+      if (err) err.textContent = "Card declined. Try the card again or take cash.";
       state.paying = false;
       return;
     }
@@ -734,8 +752,12 @@ function receiptMarkup(sale) {
         dateShort +
         '</td><td class="col-item" data-label="Item">' +
         escapeHtml(line.name) +
-        ", " +
-        escapeHtml(line.unit) +
+        "<small>" +
+        escapeHtml(line.qty + (line.unit === "lb" ? " lb" : " × " + line.unit)) +
+        " at " +
+        money(line.price) +
+        (line.unit === "lb" ? " / lb" : "") +
+        "</small>" +
         '</td><td class="col-qty numeric" data-label="Qty">' +
         line.qty +
         '</td><td class="col-unit numeric" data-label="Unit">' +
@@ -778,12 +800,12 @@ function receiptMarkup(sale) {
       "</td></tr>"
     : "";
   return (
-    '<section class="paper" id="print-receipt">' +
+    '<section class="ledger-page" id="print-receipt">' +
     "<header><h1>Milk Marks</h1>" +
     '<p class="num">Receipt ' +
     sale.number +
     " · " +
-    formatDateLong(created) +
+    formatDate(created) +
     " · Booth</p>" +
     "<p>" +
     escapeHtml(SHOP.location) +
@@ -838,7 +860,7 @@ function renderReceipt() {
   const markup = receiptMarkup(state.lastSale);
   root.innerHTML =
     headerHtml() +
-    '<div class="pos-page receipt-screen"><h2>Booth receipt</h2>' +
+    '<div class="pos-page receipt-screen">' +
     markup.replace('id="print-receipt"', 'id="screen-receipt"') +
     '<div class="cart-actions no-print" style="margin-top:1rem">' +
     '<button class="btn" id="print-58" type="button">Print 58mm</button>' +
@@ -858,7 +880,7 @@ function renderOrders() {
   const orders = getOrders();
   root.innerHTML =
     headerHtml() +
-    '<div class="pos-page"><h1>Online orders to fulfill</h1>' +
+    '<div class="pos-page"><h1>Orders to pack</h1>' +
     (orders.length
       ? orders
           .map((o) => {
@@ -876,8 +898,6 @@ function renderOrders() {
               escapeHtml(o.customer.phone || "") +
               "</p>" +
               "<p>" +
-              escapeHtml(o.fulfillment) +
-              " · " +
               escapeHtml(o.pickupDay) +
               "</p>" +
               (o.customer.address ? "<p>Address: " + escapeHtml(o.customer.address) + "</p>" : "") +
@@ -888,14 +908,14 @@ function renderOrders() {
               "<p>Total " +
               money(o.summary.total) +
               " · " +
-              escapeHtml(o.status) +
+              escapeHtml(o.status === "packed" ? "Packed" : o.status === "fulfilled" ? "Done" : "New") +
               "</p>" +
               '<div class="cart-actions"><button class="btn btn--secondary" data-status="' +
               o.id +
               '" data-to="packed">Packed</button>' +
               '<button class="btn btn--secondary" data-status="' +
               o.id +
-              '" data-to="fulfilled">Fulfilled</button></div></article>'
+              '" data-to="fulfilled">Done</button></div></article>'
             );
           })
           .join("")
@@ -920,11 +940,9 @@ function renderInventory() {
         "<tr><td>" +
         escapeHtml(p.name) +
         "<br><span class=\"stock-note\">" +
-        escapeHtml(visualMeta(p).label) +
-        "</span></td><td>" +
-        inv[id] +
-        " " +
         escapeHtml(p.unit) +
+        "</span></td><td>" +
+        escapeHtml(stockCountLabel(inv[id], p.unit)) +
         '</td><td><label class="sr-only" for="stock-' +
         id +
         '">Set stock for ' +
@@ -943,7 +961,7 @@ function renderInventory() {
     headerHtml() +
     '<div class="pos-page"><h1>Shared inventory</h1>' +
     "<p>Counts are shared with the storefront in this browser.</p>" +
-    '<div class="field"><label for="tax-rate">Tax rate</label><input class="input" id="tax-rate" type="number" min="0" max="0.15" step="0.01" value="' +
+    '<div class="field inventory-tax"><label for="tax-rate">Tax rate, written as a decimal (7% is 0.07)</label><input class="input" id="tax-rate" type="number" min="0" max="0.15" step="0.01" value="' +
     getSettings().taxRate +
     '"></div>' +
     '<table class="ledger-table"><thead><tr><th>Item</th><th>On hand</th><th>Set</th></tr></thead><tbody>' +
@@ -985,7 +1003,8 @@ function renderEod() {
     .map(
       (t) =>
         "<tr><td>" +
-        t +
+        t.charAt(0).toUpperCase() +
+        t.slice(1) +
         '</td><td class="numeric">' +
         money(eod.byTender[t] || 0) +
         "</td></tr>"
@@ -997,9 +1016,7 @@ function renderEod() {
         "<tr><td>" +
         escapeHtml(item.name) +
         '</td><td class="numeric">' +
-        item.qty +
-        " " +
-        escapeHtml(item.unit) +
+        escapeHtml(qtyLabel(item.qty, item.unit)) +
         '</td><td class="numeric">' +
         money(item.amount) +
         "</td></tr>"
@@ -1009,7 +1026,7 @@ function renderEod() {
     '<section class="paper day-summary" id="eod-screen">' +
     "<h1>Milk Marks · Daily Ledger</h1>" +
     '<p class="num">Business date ' +
-    escapeHtml(eod.date) +
+        formatDate(eod.date) +
     " · Booth 01 · Cashier demo</p>" +
     "<p>Booth tickets only: " +
     eod.tickets +
@@ -1071,13 +1088,13 @@ function bindTabs() {
       render();
     };
   });
-  const lefty = document.getElementById("lefty");
-  if (lefty) {
-    lefty.onclick = () => {
-      state.leftHanded = !state.leftHanded;
-      render();
-    };
+  const settingsBtn = document.getElementById("settings-btn");
+  if (settingsBtn) {
+    settingsBtn.onclick = openSettings;
   }
+  root.querySelectorAll("[data-weigh]").forEach((btn) => {
+    btn.onclick = () => openWeightModal(getProduct(btn.dataset.weigh), lineQty(btn.dataset.weigh));
+  });
 }
 
 function render() {

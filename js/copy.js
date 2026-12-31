@@ -45,10 +45,16 @@ export function lowStockLine(count, unit) {
 
 export function aboutParagraph(shop) {
   return (
-    "We keep a ledger. Every pail, every dozen, every jar of honey goes in it, the same way stores did it when a family's account ran from spring planting to harvest. It started as a way to keep track of what the cows were giving. Now it's how we run the whole place. When you order from Milk Marks, your name goes in the book next to what you took home, and we know whose bottles are out and whose eggs to set aside on Thursday. We're a small farm at " +
-    shop.location +
-    ". The cows are on grass when there's grass, the hens are out when the sun's up, and the bees go where they please. We'd be glad to have you on the books."
+    aboutParagraphs(shop).join(" ")
   );
+}
+
+export function aboutParagraphs(shop) {
+  return [
+    "We keep a ledger. Every pail, every dozen, every jar of honey goes in it, the same way stores did it when a family's account ran from spring planting to harvest.",
+    "It started as a way to keep track of what the cows were giving. Now it's how we run the whole place. When you order from Milk Marks, your name goes in the book next to what you took home, and we know whose bottles are out and whose eggs to set aside on Thursday.",
+    "We're a small farm in Willow Creek, on County Road 12. The cows are on grass when there's grass, the hens are out when the sun's up, and the bees go where they please. We'd be glad to have you on the books.",
+  ];
 }
 
 export function pickupExplainer(shop) {
@@ -65,11 +71,9 @@ export function deliveryExplainer(shop) {
   return (
     "We drive a route on " +
     shop.deliveryDay +
-    " to " +
-    shop.deliveryArea +
-    ". Orders over $" +
+    " through Willow Creek and the 47401 to 47408 zip codes. Orders of $" +
     shop.deliveryFreeOver.toFixed(0) +
-    " ride free. Under that, delivery is $" +
+    " or more ride free. Under that, delivery is $" +
     shop.deliveryFee.toFixed(0) +
     ". Leave a cooler on the porch if you won't be home, and we'll leave it in the shade."
   );
@@ -78,9 +82,9 @@ export function deliveryExplainer(shop) {
 export function depositExplainer(shop) {
   const d = "$" + shop.bottleDeposit.toFixed(0);
   return (
-    "Milk comes in glass. Each bottle carries a " +
+    "Whatever we sell in returnable glass carries a " +
     d +
-    " deposit, and it shows on your receipt as its own line. Bring the bottle back rinsed and we'll take the deposit off your next order. Chipped or cracked bottles get recycled and the deposit stays put. We keep track of whose bottles are out, so you don't have to."
+    " deposit for each item, and it shows on your receipt as its own line. Bring the bottle back rinsed and we'll take the deposit off your next order. Chipped or cracked bottles get recycled and the deposit stays put. We keep track of whose bottles are out, so you don't have to."
   );
 }
 
@@ -101,11 +105,22 @@ export function rawMilkNotice(shop) {
 }
 
 export function confirmBody(firstName, method, day) {
+  let place = "at the farm stand";
+  if (method === "market") place = "at our farmers market booth";
+  if (method === "delivery") {
+    return (
+      "Thanks, " +
+      firstName +
+      ". We wrote your order down and we'll have it ready for delivery on " +
+      day +
+      ". If something runs short, we'll call before we swap anything."
+    );
+  }
   return (
     "Thanks, " +
     firstName +
-    ". We wrote your order down and we'll have it ready for " +
-    method +
+    ". We wrote your order down and we'll have it ready " +
+    place +
     " on " +
     day +
     ". If something runs short, we'll call before we swap anything."

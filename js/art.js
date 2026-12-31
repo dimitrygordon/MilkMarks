@@ -78,6 +78,36 @@ export const SPRITE = `
 <path d="m60 61 13 7v15l-13 8-13-8V68z"/>
 <path d="M44 20v11m10-11v11m12-11v11m10-11v11"/>
 </g></symbol>
+<symbol id="butter" viewBox="0 0 120 120">
+<g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="22" y="38" width="76" height="46" rx="3" fill="var(--icon-fill, transparent)"/>
+<path d="M22 54h76M38 38v46"/>
+<path d="M50 62h28" stroke-width="1.5"/>
+</g></symbol>
+<symbol id="cream" viewBox="0 0 120 120">
+<g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M40 28h40v12l10 12v48H30V52l10-12z" fill="var(--icon-fill, transparent)"/>
+<path d="M34 68c12 8 40 8 52 0" stroke-width="1.5"/>
+</g></symbol>
+<symbol id="cheese" viewBox="0 0 120 120">
+<g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M22 82 L60 28 L102 82 Z" fill="var(--icon-fill, transparent)"/>
+<circle cx="58" cy="68" r="5"/>
+<circle cx="76" cy="74" r="3.5"/>
+</g></symbol>
+<symbol id="curds" viewBox="0 0 120 120">
+<g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M24 58c0 24 16 38 36 38s36-14 36-38" fill="var(--icon-fill, transparent)"/>
+<path d="M24 58h72"/>
+<circle cx="46" cy="74" r="6"/><circle cx="64" cy="80" r="5"/><circle cx="76" cy="70" r="4.5"/>
+</g></symbol>
+<symbol id="kefir" viewBox="0 0 120 120">
+<g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M42 22h36v14H42z"/>
+<path d="M38 36h44v62c0 6-4 10-10 10H48c-6 0-10-4-10-10z" fill="var(--icon-fill, transparent)"/>
+<path d="M46 58h28M46 72h28" stroke-width="1.5"/>
+</g></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="cart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1 13H5zM8 9V6a4 4 0 0 1 8 0v3"/></g></symbol>
 <symbol id="icon-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></g></symbol>
 <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
@@ -108,6 +138,14 @@ export function visualMeta(productOrCategory) {
 
 export function iconHref(product) {
   if (!product) return "#milk";
+  if (product.category === "dairy") {
+    if (product.art === "butter") return "#butter";
+    if (product.art === "cream-jar" && /cream/i.test(product.name)) return "#cream";
+    if (product.art === "cheese" && /curd/i.test(product.name)) return "#curds";
+    if (product.art === "cheese") return "#cheese";
+    if (/kefir|yogurt/i.test(product.name)) return "#kefir";
+    return "#milk";
+  }
   if (product.category === "hive") {
     return product.art === "honey" ? "#honey" : "#bee";
   }
@@ -117,6 +155,7 @@ export function iconHref(product) {
 
 export function artBottom(product) {
   if (product.glassBottle) return "Returnable glass";
+  if (product.id === "duck-eggs") return "By the half dozen";
   if (product.category === "eggs") return "By the dozen";
   if (product.category === "hive") return "From the hive";
   if (product.soldByWeight) return "By the pound";
