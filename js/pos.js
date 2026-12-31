@@ -1,0 +1,934 @@
+import { SHOP, getCategory, getProduct, searchProducts, visualCategory } from "./catalog.js";
+import { COPY, bottlesOutFooter, lowStockLine, rawMilkNotice } from "./copy.js";
+import { SPRITE, VISUAL, iconHref, iconSvg, visualMeta } from "./art.js";
+import { escapeHtml, formatDateLong, money, todayISO } from "./format.js";
+import { getPaymentProvider } from "./payments.js";
+import {
+  endOfDaySummary,
+  getInventory,
+  getOrders,
+  getSettings,
+  getStock,
+  recordPosSale,
+  resetInventory,
+  saveSettings,
+  setStock,
+  summarizeLines,
+  updateOrderStatus,
+} from "./store.js";
+
+const root = document.getElementById("pos-main");
+const modalRoot = document.getElementById("modal-root");
+const printRoot = document.getElementById("print-root");
+const toastEl = document.getElementById("toast");
+const liveEl = document.getElementById("live");
+
+document.getElementById("sprite-root").innerHTML = SPRITE;
+document.getElementById("demo-banner").textContent =
+  "MARKET REGISTER  ·  SAMPLE CATALOG  ·  DEMO MODE, NO REAL CHARGE";
+
+const state = {
+  view: "register",
+  category: "all",
+  query: "",
+  lines: [],
+  discount: 0,
+  bottlesReturned: 0,
+  tender: "cash",
+  lastSale: null,
+  decline: false,
+  cartOpen: false,
+  saleNo: "0042",
+  held: null,
+  leftHanded: false,
+};
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  liveEl.textContent = msg;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toastEl.classList.add("hidden"), 2400);
+}
+
+function ticketSummary() {
+  return summarizeLines(state.lines, {
+    discount: state.discount,
+    bottlesReturned: state.bottlesReturned,
+  });
+}
+
+function lineQty(id) {
+  const line = state.lines.find((l) => l.id === id);
+  return line ? line.qty : 0;
+}
+
+function addLine(product, qty) {
+  const stock = getStock(product.id);
+  const existing = state.lines.find((l) => l.id === product.id);
+  const next = (existing ? existing.qty : 0) + qty;
+  if (next > stock) {
+    toast(stock <= 0 ? COPY.soldOut : lowStockLine(stock, product.unit));
+    return;
+  }
+  if (existing) existing.qty = next;
+  else state.lines.push({ id: product.id, qty });
+  render();
+}
+
+function setLineQty(id, qty) {
+  const stock = getStock(id);
+  const next = Math.max(0, Math.min(Number(qty) || 0, stock));
+  state.lines = state.lines
+    .map((l) => (l.id === id ? { ...l, qty: next } : l))
+    .filter((l) => l.qty > 0);
+  render();
+}
+
+function printDocument(mode) {
+  document.documentElement.dataset.print = mode;
+  window.addEventListener(
+    "afterprint",
+    () => {
+      delete document.documentElement.dataset.print;
+    },
+    { once: true }
+  );
+  window.print();
+}
+
+function headerHtml() {
+  const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return (
+    '<header class="pos-header dark no-print">' +
+    '<div class="pos-lefthead"><a class="brand" href="index.html" style="text-decoration:none">Milk Marks</a>' +
+    '<span class="mode">Market register</span></div>' +
+    '<div class="pos-righthead"><span class="sync">Catalog synced</span>' +
+    '<span class="mode">' +
+    date +
+    " · Booth 01</span>" +
+    '<a class="btn btn--secondary" href="index.html">Storefront</a></div></header>' +
+    '<div class="pos-tabs no-print" role="group" aria-label="Register pages">' +
+    tabBtn("register", "Register") +
+    tabBtn("orders", "Orders") +
+    tabBtn("inventory", "Inventory") +
+    tabBtn("eod", "End of day") +
+    '<button class="chip" type="button" id="lefty" aria-pressed="' +
+    (state.leftHanded ? "true" : "false") +
+    '">Left handed</button></div>'
+  );
+}
+
+function tabBtn(id, label) {
+  return (
+    '<button class="chip" type="button" data-view="' +
+    id +
+    '" aria-pressed="' +
+    (state.view === id || (state.view === "receipt" && id === "register") ? "true" : "false") +
+    '">' +
+    label +
+    "</button>"
+  );
+}
+
+function filterChips() {
+  const items = [{ id: "all", label: "All" }].concat(
+    Object.values(VISUAL).map((v) => ({ id: v.key, label: v.label }))
+  );
+  return (
+    '<div class="category-scroll" role="group" aria-label="Filter categories">' +
+    items
+      .map(
+        (item) =>
+          '<button class="chip" type="button" data-cat="' +
+          item.id +
+          '" aria-pressed="' +
+          (state.category === item.id ? "true" : "false") +
+          '">' +
+          escapeHtml(item.label) +
+          "</button>"
+      )
+      .join("") +
+    "</div>"
+  );
+}
+
+function tileHtml(product) {
+  const stock = getStock(product.id);
+  const qty = lineQty(product.id);
+  const meta = visualMeta(product);
+  const soldOut = stock <= 0;
+  return (
+    '<button class="pos-tile" type="button" data-category="' +
+    visualCategory(product) +
+    '" data-add="' +
+    product.id +
+    '" data-in-cart="' +
+    (qty ? "true" : "false") +
+    '"' +
+    (soldOut ? " disabled" : "") +
+    ">" +
+    '<span class="tile-top"><span class="tile-cat">' +
+    escapeHtml(meta.label) +
+    "</span>" +
+    (qty ? '<span class="in-cart">' + qty + " added</span>" : "") +
+    (soldOut ? '<span class="in-cart">SOLD OUT</span>' : "") +
+    "</span>" +
+    '<span class="tile-mid">' +
+    iconSvg(iconHref(product), "tile-art") +
+    '<span class="tile-name">' +
+    escapeHtml(product.name) +
+    "<small>" +
+    escapeHtml(product.unit) +
+    "</small></span></span>" +
+    '<span class="tile-bottom"><span class="price">' +
+    money(product.price) +
+    (product.soldByWeight ? "/lb" : "") +
+    '</span><span class="tile-plus">' +
+    iconSvg("#plus") +
+    "</span></span></button>"
+  );
+}
+
+function cartPanel(summary) {
+  const rows = summary.lines
+    .map((line) => {
+      const product = getProduct(line.id);
+      return (
+        "<tr><td><div class=\"item\">" +
+        escapeHtml(line.name) +
+        "</div><small>" +
+        money(line.price) +
+        " / " +
+        escapeHtml(line.unit) +
+        "</small></td><td>" +
+        '<div class="stepper" role="group" aria-label="Quantity of ' +
+        escapeHtml(line.name) +
+        '"><button type="button" data-dec="' +
+        line.id +
+        '" aria-label="Decrease ' +
+        escapeHtml(line.name) +
+        '">-</button><output>' +
+        line.qty +
+        '</output><button type="button" data-inc="' +
+        line.id +
+        '" aria-label="Increase ' +
+        escapeHtml(line.name) +
+        '">+</button></div></td><td class="right">' +
+        money(line.amount) +
+        "</td></tr>"
+      );
+    })
+    .join("");
+  const itemCount = summary.lines.reduce((s, l) => s + l.qty, 0);
+  return (
+    '<aside class="pos-register" data-open="' +
+    (state.cartOpen ? "true" : "false") +
+    '" aria-label="Current sale">' +
+    '<div class="pos-cart">' +
+    '<div class="cart-head-pos"><h1>Current sale</h1><span>No. ' +
+    state.saleNo +
+    "</span></div>" +
+    (state.cartOpen
+      ? '<p><button class="btn btn--secondary" type="button" id="back-products">Back to products</button></p>'
+      : "") +
+    '<div class="pos-cart-scroll">' +
+    (summary.lines.length
+      ? '<table class="cart-table"><thead><tr><th>Item</th><th style="text-align:center">Qty</th><th class="right">Amount</th></tr></thead><tbody>' +
+        rows +
+        (summary.deposit
+          ? '<tr class="deposit"><td colspan="2">Glass deposit (' +
+            summary.bottlesOut +
+            " × " +
+            money(SHOP.bottleDeposit) +
+            ')</td><td class="right">' +
+            money(summary.deposit) +
+            "</td></tr>"
+          : "") +
+        "</tbody></table>"
+      : "<p>" + COPY.emptyCart + "</p>") +
+    '<div class="ledger-running"><span>Running total · ' +
+    itemCount +
+    " items</span><span>" +
+    money(summary.total) +
+    "</span></div></div>" +
+    '<div class="field"><label for="discount">Discount $</label><input class="input" id="discount" type="number" min="0" step="0.25" value="' +
+    state.discount +
+    '"></div>' +
+    '<div class="field"><label for="bottles">Bottles returned</label><input class="input" id="bottles" type="number" min="0" value="' +
+    state.bottlesReturned +
+    '"></div>' +
+    '<dl class="totals">' +
+    "<div><dt>Subtotal</dt><dd>" +
+    money(summary.subtotal) +
+    "</dd></div>" +
+    "<div><dt>Bottle deposits</dt><dd>" +
+    money(summary.deposit) +
+    "</dd></div>" +
+    (summary.bottleCredit
+      ? "<div><dt>Bottle credit</dt><dd>-" + money(summary.bottleCredit) + "</dd></div>"
+      : "") +
+    (summary.discount ? "<div><dt>Discount</dt><dd>-" + money(summary.discount) + "</dd></div>" : "") +
+    "<div><dt>Tax</dt><dd>" +
+    money(summary.tax) +
+    "</dd></div>" +
+    '<div class="grand"><dt>Total</dt><dd>' +
+    money(summary.total) +
+    "</dd></div></dl>" +
+    (summary.lines.some((l) => getProduct(l.id) && getProduct(l.id).rawMilk)
+      ? '<aside class="notice"><strong>' +
+        COPY.rawMilkTitle +
+        "</strong><p>" +
+        escapeHtml(rawMilkNotice(SHOP)) +
+        "</p></aside>"
+      : "") +
+    '<p class="field-error" id="pos-error" role="alert"></p>' +
+    '<div class="pay-title"><span>Take payment</span><span>' +
+    money(summary.total) +
+    "</span></div>" +
+    '<div class="payment-grid" role="group" aria-label="Take payment of ' +
+    money(summary.total) +
+    '">' +
+    '<button class="btn" type="button" data-tender="cash">' +
+    iconSvg("#icon-cash") +
+    "Cash</button>" +
+    '<button class="btn btn--secondary" type="button" data-tender="card">' +
+    iconSvg("#icon-card") +
+    "Card</button>" +
+    '<button class="btn btn--secondary" type="button" data-tender="venmo">' +
+    iconSvg("#icon-phone") +
+    "Venmo</button></div>" +
+    '<div class="cart-actions">' +
+    '<button class="btn btn--secondary" type="button" id="hold">Hold sale</button>' +
+    '<button class="btn btn--secondary" type="button" id="other">Other payment</button></div>' +
+    '<p style="margin-top:.75rem"><button class="btn btn--secondary" type="button" id="clear">Clear sale</button></p>' +
+    "</div></aside>"
+  );
+}
+
+function renderRegister() {
+  const products = searchProducts(state.query, state.category);
+  const summary = ticketSummary();
+  const itemCount = summary.lines.reduce((s, l) => s + l.qty, 0);
+  root.innerHTML =
+    headerHtml() +
+    '<main class="pos-layout" id="pos-layout"' +
+    (state.leftHanded ? ' style="direction:rtl"' : "") +
+    ">" +
+    '<section class="pos-catalog" aria-label="Products"' +
+    (state.leftHanded ? ' style="direction:ltr"' : "") +
+    ">" +
+    '<div class="searchbar"><label class="searchwrap"><span class="sr-only">Search products</span>' +
+    iconSvg("#search") +
+    '<input class="input" id="pos-search" type="search" placeholder="Search products or enter SKU" value="' +
+    escapeHtml(state.query) +
+    '"></label>' +
+    '<button class="btn btn--secondary" type="button" id="custom">Custom item</button></div>' +
+    filterChips() +
+    '<div class="pos-grid-scroll"><div class="pos-grid">' +
+    products.map(tileHtml).join("") +
+    "</div></div>" +
+    '<div class="catalog-foot"><span>' +
+    products.length +
+    " products shown · Sample prices</span><span>Tap a product to add one</span></div></section>" +
+    cartPanel(summary).replace(
+      'aria-label="Current sale"',
+      'aria-label="Current sale"' + (state.leftHanded ? ' style="direction:ltr"' : "")
+    ) +
+    "</main>" +
+    '<div class="pos-phone-bar no-print"><button class="btn btn--block" type="button" id="view-sale">View sale · ' +
+    itemCount +
+    " items · " +
+    money(summary.total) +
+    "</button></div>";
+  bindRegister();
+}
+
+function bindRegister() {
+  root.querySelectorAll("[data-view]").forEach((btn) => {
+    btn.onclick = () => {
+      state.view = btn.dataset.view;
+      state.cartOpen = false;
+      render();
+    };
+  });
+  const lefty = document.getElementById("lefty");
+  if (lefty) {
+    lefty.onclick = () => {
+      state.leftHanded = !state.leftHanded;
+      render();
+    };
+  }
+  root.querySelectorAll("[data-cat]").forEach((btn) => {
+    btn.onclick = () => {
+      state.category = btn.dataset.cat;
+      render();
+    };
+  });
+  root.querySelectorAll("[data-add]").forEach((btn) => {
+    btn.onclick = () => {
+      const product = getProduct(btn.dataset.add);
+      if (product.soldByWeight) openWeightModal(product);
+      else addLine(product, 1);
+    };
+  });
+  root.querySelectorAll("[data-inc]").forEach((btn) => {
+    btn.onclick = () => {
+      const line = state.lines.find((l) => l.id === btn.dataset.inc);
+      const product = getProduct(btn.dataset.inc);
+      setLineQty(btn.dataset.inc, line.qty + (product.soldByWeight ? 0.25 : 1));
+    };
+  });
+  root.querySelectorAll("[data-dec]").forEach((btn) => {
+    btn.onclick = () => {
+      const line = state.lines.find((l) => l.id === btn.dataset.dec);
+      const product = getProduct(btn.dataset.dec);
+      setLineQty(btn.dataset.dec, line.qty - (product.soldByWeight ? 0.25 : 1));
+    };
+  });
+  const search = document.getElementById("pos-search");
+  if (search) {
+    search.oninput = () => {
+      state.query = search.value;
+      render();
+      const box = document.getElementById("pos-search");
+      box.focus();
+      box.setSelectionRange(state.query.length, state.query.length);
+    };
+  }
+  const discount = document.getElementById("discount");
+  if (discount) {
+    discount.onchange = () => {
+      state.discount = Number(discount.value) || 0;
+      render();
+    };
+  }
+  const bottles = document.getElementById("bottles");
+  if (bottles) {
+    bottles.onchange = () => {
+      state.bottlesReturned = Number(bottles.value) || 0;
+      render();
+    };
+  }
+  root.querySelectorAll("[data-tender]").forEach((btn) => {
+    btn.onclick = () => startTender(btn.dataset.tender);
+  });
+  const viewSale = document.getElementById("view-sale");
+  if (viewSale) {
+    viewSale.onclick = () => {
+      state.cartOpen = true;
+      render();
+    };
+  }
+  const back = document.getElementById("back-products");
+  if (back) {
+    back.onclick = () => {
+      state.cartOpen = false;
+      render();
+    };
+  }
+  document.getElementById("clear").onclick = () => {
+    if (!state.lines.length) return;
+    if (!confirm("Clear this sale?")) return;
+    state.lines = [];
+    state.discount = 0;
+    state.bottlesReturned = 0;
+    render();
+  };
+  document.getElementById("hold").onclick = () => {
+    state.held = { lines: state.lines.slice(), discount: state.discount, bottlesReturned: state.bottlesReturned };
+    state.lines = [];
+    toast("Sale held.");
+    render();
+  };
+  document.getElementById("other").onclick = () => startTender("other");
+  document.getElementById("custom").onclick = openCustomModal;
+  document.addEventListener("keydown", escCart, { once: true });
+}
+
+function escCart(e) {
+  if (e.key === "Escape" && state.cartOpen) {
+    state.cartOpen = false;
+    render();
+  }
+}
+
+function openWeightModal(product) {
+  modalRoot.innerHTML =
+    '<div class="modal" role="dialog" aria-labelledby="weight-title"><div class="modal-card">' +
+    '<h2 id="weight-title">Weigh ' +
+    escapeHtml(product.name) +
+    "</h2><p>" +
+    money(product.price) +
+    " / lb · on hand " +
+    getStock(product.id) +
+    " lb</p>" +
+    '<div class="field"><label for="weight-input">Pounds</label>' +
+    '<input class="input" id="weight-input" type="number" min="0.1" step="0.05" value="1.00" inputmode="decimal"></div>' +
+    '<div class="cart-actions"><button class="btn" id="weight-ok" type="button">Enter weight</button>' +
+    '<button class="btn btn--secondary" id="weight-cancel" type="button">Cancel</button></div></div></div>';
+  document.getElementById("weight-cancel").onclick = () => {
+    modalRoot.innerHTML = "";
+  };
+  document.getElementById("weight-ok").onclick = () => {
+    const qty = Number(document.getElementById("weight-input").value);
+    modalRoot.innerHTML = "";
+    if (qty > 0) addLine(product, qty);
+  };
+}
+
+function openCustomModal() {
+  modalRoot.innerHTML =
+    '<div class="modal" role="dialog" aria-labelledby="custom-title"><div class="modal-card">' +
+    '<h2 id="custom-title">Custom item</h2>' +
+    '<p>Demo only. Custom lines are not in the shared catalog, so they do not change inventory.</p>' +
+    '<div class="field"><label for="custom-name">Name</label><input class="input" id="custom-name" value="Market extra"></div>' +
+    '<div class="field"><label for="custom-price">Price</label><input class="input" id="custom-price" type="number" min="0" step="0.25" value="1.00"></div>' +
+    '<div class="cart-actions"><button class="btn" id="custom-ok" type="button">Add item</button>' +
+    '<button class="btn btn--secondary" id="custom-cancel" type="button">Cancel</button></div></div></div>';
+  document.getElementById("custom-cancel").onclick = () => {
+    modalRoot.innerHTML = "";
+  };
+  document.getElementById("custom-ok").onclick = () => {
+    toast("Custom items stay off the shared ledger in this demo.");
+    modalRoot.innerHTML = "";
+  };
+}
+
+function startTender(tender) {
+  const summary = ticketSummary();
+  const errHost = document.getElementById("pos-error");
+  if (errHost) errHost.textContent = "";
+  if (!summary.lines.length) {
+    if (errHost) errHost.textContent = "Error: " + COPY.emptyCart;
+    return;
+  }
+  state.tender = tender;
+  if (tender === "cash") openCashModal(summary);
+  else if (tender === "card") openCardModal(summary);
+  else openConfirmModal(summary, tender);
+}
+
+function openCashModal(summary) {
+  modalRoot.innerHTML =
+    '<div class="modal" role="dialog" aria-labelledby="cash-title"><div class="modal-card">' +
+    '<h2 id="cash-title">Cash</h2><p>Amount due ' +
+    money(summary.total) +
+    "</p>" +
+    '<div class="field"><label for="cash">Amount tendered</label>' +
+    '<input class="input" id="cash" type="number" min="0" step="0.01" inputmode="decimal"></div>' +
+    '<p id="change-due">Change due: ' +
+    money(0) +
+    "</p>" +
+    '<div class="cart-actions"><button class="btn" id="cash-ok" type="button">Confirm cash</button>' +
+    '<button class="btn btn--secondary" id="cash-cancel" type="button">Cancel</button></div></div></div>';
+  const cash = document.getElementById("cash");
+  cash.oninput = () => {
+    const change = Math.max(0, (Number(cash.value) || 0) - summary.total);
+    document.getElementById("change-due").textContent = "Change due: " + money(change);
+  };
+  document.getElementById("cash-cancel").onclick = () => {
+    modalRoot.innerHTML = "";
+  };
+  document.getElementById("cash-ok").onclick = () => {
+    const live = document.getElementById("cash");
+    finishSale(summary, "cash", { cashGiven: Number(live && live.value) || 0 });
+  };
+}
+
+function openCardModal(summary) {
+  modalRoot.innerHTML =
+    '<div class="modal" role="dialog" aria-labelledby="card-title"><div class="modal-card">' +
+    '<h2 id="card-title">Card stub</h2>' +
+    "<p>Demo mode, no real charge. Card waits for mock terminal confirmation.</p>" +
+    '<label class="choice"><input type="checkbox" id="decline"' +
+    (state.decline ? " checked" : "") +
+    "> Simulate card decline</label>" +
+    '<p class="field-error" id="card-error" role="alert"></p>' +
+    '<div class="cart-actions"><button class="btn" id="card-ok" type="button">Confirm card</button>' +
+    '<button class="btn btn--secondary" id="card-cancel" type="button">Cancel</button></div></div></div>';
+  document.getElementById("card-cancel").onclick = () => {
+    modalRoot.innerHTML = "";
+  };
+  document.getElementById("card-ok").onclick = async () => {
+    state.decline = document.getElementById("decline").checked;
+    await finishSale(summary, "card");
+  };
+}
+
+function openConfirmModal(summary, tender) {
+  const label = tender === "venmo" ? "Venmo" : "Other payment";
+  modalRoot.innerHTML =
+    '<div class="modal" role="dialog" aria-labelledby="confirm-title"><div class="modal-card">' +
+    '<h2 id="confirm-title">' +
+    label +
+    "</h2><p>Confirm that " +
+    money(summary.total) +
+    " was received. Demo mode, no real charge.</p>" +
+    '<div class="cart-actions"><button class="btn" id="confirm-ok" type="button">Payment received</button>' +
+    '<button class="btn btn--secondary" id="confirm-cancel" type="button">Cancel</button></div></div></div>';
+  document.getElementById("confirm-cancel").onclick = () => {
+    modalRoot.innerHTML = "";
+  };
+  document.getElementById("confirm-ok").onclick = () => finishSale(summary, tender);
+}
+
+async function finishSale(summary, tender, extra) {
+  const payment = { method: tender, status: "succeeded", demo: true, label: "Demo mode, no real charge" };
+  if (tender === "cash") {
+    const given = extra && extra.cashGiven ? extra.cashGiven : 0;
+    if (given < summary.total) {
+      const box = document.getElementById("cash");
+      if (box) box.setAttribute("aria-invalid", "true");
+      toast("Error: cash tendered is short of the amount due.");
+      return;
+    }
+    payment.cashGiven = given;
+    payment.change = Math.round((given - summary.total) * 100) / 100;
+  } else if (tender === "card") {
+    const provider = getPaymentProvider();
+    const intent = await provider.createPaymentIntent({
+      amount: summary.total,
+      currency: "usd",
+      method: "card",
+      metadata: { simulateDecline: state.decline, source: "pos" },
+    });
+    if (intent.status === "declined") {
+      const err = document.getElementById("card-error");
+      if (err) err.textContent = "Error: " + intent.message;
+      return;
+    }
+    const captured = await provider.capture(intent.id);
+    payment.status = captured.status;
+    payment.intentId = intent.id;
+    payment.label = provider.label;
+  }
+
+  try {
+    const sale = recordPosSale({
+      lines: summary.lines,
+      summary,
+      tender,
+      payment,
+    });
+    modalRoot.innerHTML = "";
+    state.lastSale = sale;
+    state.lines = [];
+    state.discount = 0;
+    state.bottlesReturned = 0;
+    state.cartOpen = false;
+    state.view = "receipt";
+    render();
+  } catch (ex) {
+    toast("Error: " + ex.message);
+  }
+}
+
+function receiptMarkup(sale) {
+  const created = new Date(sale.createdAt);
+  const dateShort = created.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  let running = 0;
+  const rows = sale.summary.lines
+    .map((line) => {
+      running += line.amount;
+      return (
+        '<tr><td class="col-date" data-label="Date">' +
+        dateShort +
+        '</td><td class="col-item" data-label="Item">' +
+        escapeHtml(line.name) +
+        ", " +
+        escapeHtml(line.unit) +
+        '</td><td class="col-qty numeric" data-label="Qty">' +
+        line.qty +
+        '</td><td class="col-unit numeric" data-label="Unit">' +
+        money(line.price) +
+        '</td><td class="col-amount numeric" data-label="Amount">' +
+        money(line.amount) +
+        "</td></tr>"
+      );
+    })
+    .join("");
+  const deposit = sale.summary.deposit
+    ? '<tr><td class="col-date" data-label="Date">' +
+      dateShort +
+      '</td><td class="col-item" data-label="Item">Glass bottle deposit</td><td class="col-qty numeric" data-label="Qty">' +
+      sale.summary.bottlesOut +
+      '</td><td class="col-unit numeric" data-label="Unit">' +
+      money(SHOP.bottleDeposit) +
+      '</td><td class="col-amount numeric" data-label="Amount">' +
+      money(sale.summary.deposit) +
+      "</td></tr>"
+    : "";
+  return (
+    '<section class="paper" id="receipt">' +
+    "<header><h1>Milk Marks</h1>" +
+    '<p class="num">Receipt ' +
+    sale.number +
+    " · " +
+    formatDateLong(created) +
+    " · Booth</p>" +
+    "<p>" +
+    escapeHtml(SHOP.location) +
+    "</p></header>" +
+    '<table class="ledger-table ledger-table--receipt"><caption class="sr-only">Receipt entries</caption>' +
+    "<thead><tr><th scope=\"col\">Date</th><th scope=\"col\">Item</th><th scope=\"col\" class=\"numeric\">Qty</th><th scope=\"col\" class=\"numeric\">Unit</th><th scope=\"col\" class=\"numeric\">Amount</th></tr></thead><tbody>" +
+    rows +
+    deposit +
+    "</tbody></table>" +
+    '<p class="num">Running total: ' +
+    money(sale.summary.total) +
+    "</p>" +
+    '<dl class="totals"><div><dt>Subtotal</dt><dd>' +
+    money(sale.summary.subtotal) +
+    "</dd></div><div><dt>Deposits</dt><dd>" +
+    money(sale.summary.deposit) +
+    "</dd></div><div><dt>Tax</dt><dd>" +
+    money(sale.summary.tax) +
+    '</dd></div><div class="grand"><dt>Total</dt><dd>' +
+    money(sale.summary.total) +
+    "</dd></div></dl>" +
+    '<p style="margin-top:1.5rem"><span class="stamp stamp--paid">PAID</span></p>' +
+    "<p>Payment: " +
+    escapeHtml(sale.tender) +
+    "</p>" +
+    (sale.payment && sale.payment.cashGiven != null
+      ? "<p>Amount tendered: " + money(sale.payment.cashGiven) + "</p><p>Change: " + money(sale.payment.change) + "</p>"
+      : "") +
+    "<p>Demo mode, no real charge</p>" +
+    '<div class="signature">Customer signature</div>' +
+    '<footer class="receipt-footer"><p>' +
+    COPY.posReceiptPaid +
+    "</p>" +
+    (sale.summary.bottlesOut ? "<p>" + bottlesOutFooter(sale.summary.bottlesOut) + "</p>" : "") +
+    "</footer></section>"
+  );
+}
+
+function renderReceipt() {
+  if (!state.lastSale) {
+    state.view = "register";
+    render();
+    return;
+  }
+  const markup = receiptMarkup(state.lastSale);
+  root.innerHTML =
+    headerHtml() +
+    '<div class="pos-page receipt-screen"><h2>Booth receipt</h2>' +
+    markup +
+    '<div class="cart-actions no-print" style="margin-top:1rem">' +
+    '<button class="btn" id="print-58" type="button">Print 58mm</button>' +
+    '<button class="btn btn--secondary" id="print-80" type="button">Print 80mm</button></div>' +
+    '<p class="no-print"><button class="btn btn--secondary" id="new-sale" type="button">New sale</button></p></div>';
+  printRoot.innerHTML = markup;
+  document.getElementById("print-58").onclick = () => printDocument("58");
+  document.getElementById("print-80").onclick = () => printDocument("80");
+  document.getElementById("new-sale").onclick = () => {
+    state.view = "register";
+    render();
+  };
+  bindTabs();
+}
+
+function renderOrders() {
+  const orders = getOrders();
+  root.innerHTML =
+    headerHtml() +
+    '<div class="pos-page"><h1>Online orders to fulfill</h1>' +
+    (orders.length
+      ? '<table class="ledger-table"><thead><tr><th>Order</th><th>Day</th><th>Status</th></tr></thead><tbody>' +
+        orders
+          .map(
+            (o) =>
+              "<tr><td>No. " +
+              o.number +
+              "<br>" +
+              escapeHtml(o.customer.first + " " + o.customer.last) +
+              "<br>" +
+              escapeHtml(o.fulfillment + " · " + o.pickupDay) +
+              "</td><td>" +
+              money(o.summary.total) +
+              "</td><td>" +
+              escapeHtml(o.status) +
+              '<div class="cart-actions"><button class="btn btn--secondary" data-status="' +
+              o.id +
+              '" data-to="packed">Packed</button>' +
+              '<button class="btn btn--secondary" data-status="' +
+              o.id +
+              '" data-to="fulfilled">Fulfilled</button></div></td></tr>'
+          )
+          .join("") +
+        "</tbody></table>"
+      : "<p>No online orders in this browser yet.</p>") +
+    "</div>";
+  root.querySelectorAll("[data-status]").forEach((btn) => {
+    btn.onclick = () => {
+      updateOrderStatus(btn.dataset.status, btn.dataset.to);
+      render();
+    };
+  });
+  bindTabs();
+}
+
+function renderInventory() {
+  const inv = getInventory();
+  const rows = Object.keys(inv)
+    .map((id) => {
+      const p = getProduct(id);
+      if (!p) return "";
+      return (
+        "<tr><td>" +
+        escapeHtml(p.name) +
+        "<br><span class=\"stock-note\">" +
+        escapeHtml(visualMeta(p).label) +
+        "</span></td><td>" +
+        inv[id] +
+        " " +
+        escapeHtml(p.unit) +
+        '</td><td><label class="sr-only" for="stock-' +
+        id +
+        '">Set stock for ' +
+        escapeHtml(p.name) +
+        '</label><input class="input" id="stock-' +
+        id +
+        '" data-stock="' +
+        id +
+        '" type="number" min="0" step="0.1" value="' +
+        inv[id] +
+        '"></td></tr>'
+      );
+    })
+    .join("");
+  root.innerHTML =
+    headerHtml() +
+    '<div class="pos-page"><h1>Shared inventory</h1>' +
+    "<p>Counts are shared with the storefront in this browser.</p>" +
+    '<div class="field"><label for="tax-rate">Tax rate</label><input class="input" id="tax-rate" type="number" min="0" max="0.15" step="0.01" value="' +
+    getSettings().taxRate +
+    '"></div>' +
+    '<table class="ledger-table"><thead><tr><th>Item</th><th>On hand</th><th>Set</th></tr></thead><tbody>' +
+    rows +
+    "</tbody></table>" +
+    '<p><button class="btn btn--secondary" id="reset-inv" type="button">Reset demo stock</button></p></div>';
+  document.getElementById("tax-rate").onchange = (e) => {
+    saveSettings({ taxRate: Number(e.target.value) || 0 });
+    toast("Saved. Tax rate written down.");
+  };
+  root.querySelectorAll("[data-stock]").forEach((input) => {
+    input.onchange = () => setStock(input.dataset.stock, input.value);
+  });
+  document.getElementById("reset-inv").onclick = () => {
+    resetInventory();
+    render();
+  };
+  bindTabs();
+}
+
+function renderEod() {
+  const eod = endOfDaySummary(todayISO());
+  const catRows = ["dairy", "eggs", "meat", "hive", "market"]
+    .map((key) => {
+      const amount = Object.keys(eod.byCategory).reduce((sum, cat) => {
+        const visual = cat === "dairy" || cat === "eggs" || cat === "meat" || cat === "hive" ? cat : "market";
+        return visual === key ? sum + eod.byCategory[cat] : sum;
+      }, 0);
+      const qty = eod.items.reduce((sum, item) => {
+        const product = Object.values
+          ? null
+          : null;
+        return sum;
+      }, 0);
+      return (
+        "<tr><td>" +
+        escapeHtml(VISUAL[key].label) +
+        '</td><td class="numeric">' +
+        money(amount) +
+        "</td></tr>"
+      );
+    })
+    .join("");
+  const tenderRows = ["cash", "card", "venmo", "other"]
+    .map(
+      (t) =>
+        "<tr><td>" +
+        t +
+        '</td><td class="numeric">' +
+        money(eod.byTender[t] || 0) +
+        "</td></tr>"
+    )
+    .join("");
+  const itemRows = eod.items
+    .map(
+      (item) =>
+        "<tr><td>" +
+        escapeHtml(item.name) +
+        '</td><td class="numeric">' +
+        item.qty +
+        " " +
+        escapeHtml(item.unit) +
+        '</td><td class="numeric">' +
+        money(item.amount) +
+        "</td></tr>"
+    )
+    .join("");
+  const markup =
+    '<section class="paper day-summary" id="eod-page">' +
+    "<h1>Milk Marks · Daily Ledger</h1>" +
+    '<p class="num">Business date ' +
+    escapeHtml(eod.date) +
+    " · Booth 01 · Cashier demo</p>" +
+    "<p>Tickets: " +
+    eod.tickets +
+    " · Gross: " +
+    money(eod.gross) +
+    "</p>" +
+    "<h2>Sales entries</h2>" +
+    '<table class="ledger-table"><thead><tr><th>Item</th><th class="numeric">Qty</th><th class="numeric">Amount</th></tr></thead><tbody>' +
+    (itemRows || "<tr><td colspan=3>No booth sales yet today.</td></tr>") +
+    "</tbody></table>" +
+    "<h2>Tally by category</h2>" +
+    '<table class="ledger-table"><thead><tr><th>Category</th><th class="numeric">Sales amount</th></tr></thead><tbody>' +
+    catRows +
+    "</tbody></table>" +
+    "<h2>Tally by payment type</h2>" +
+    '<table class="ledger-table"><thead><tr><th>Payment type</th><th class="numeric">Amount collected</th></tr></thead><tbody>' +
+    tenderRows +
+    "</tbody></table>" +
+    '<div class="signature">Cashier signature</div>' +
+    '<div class="signature">Reviewer signature</div></section>';
+  root.innerHTML =
+    headerHtml() +
+    '<div class="pos-page">' +
+    markup +
+    '<p class="no-print"><button class="btn" id="print-eod" type="button">Print ledger page</button></p></div>';
+  printRoot.innerHTML = markup;
+  printRoot.classList.add("day-summary");
+  document.getElementById("print-eod").onclick = () => printDocument("day");
+  bindTabs();
+}
+
+function bindTabs() {
+  root.querySelectorAll("[data-view]").forEach((btn) => {
+    btn.onclick = () => {
+      state.view = btn.dataset.view;
+      render();
+    };
+  });
+  const lefty = document.getElementById("lefty");
+  if (lefty) {
+    lefty.onclick = () => {
+      state.leftHanded = !state.leftHanded;
+      render();
+    };
+  }
+}
+
+function render() {
+  if (state.view === "register") renderRegister();
+  else if (state.view === "receipt") renderReceipt();
+  else if (state.view === "orders") renderOrders();
+  else if (state.view === "inventory") renderInventory();
+  else if (state.view === "eod") renderEod();
+}
+
+window.addEventListener("storage", render);
+render();

@@ -1,6 +1,6 @@
 
 // ============================================================
-// FIREBASE CONFIG — your project (milkmarks-e83fa)
+// FIREBASE CONFIG , your project (milkmarks-e83fa)
 // Still need to fill in apiKey + appId below (see chat for how).
 // Firebase Console → milkmarks-e83fa → ⚙️ Project settings → General
 // → "Your apps" → Web app → SDK setup and configuration.
@@ -47,7 +47,7 @@ function hide(el){ el.classList.add("hidden"); }
 
 function openAuthModal(message){
   $("#auth-modal-note").textContent = message ||
-    "Sign in to add milks, leave reviews, or manage the archive — browsing and search are open to everyone.";
+    "Sign in to add milks, leave reviews, or manage the archive , browsing and search are open to everyone.";
   show($("#auth-modal"));
 }
 function closeAuthModal(){
@@ -90,7 +90,7 @@ function gradeColor(grade){
 }
 
 function fmtDate(d){
-  if(!d) return "—";
+  if(!d) return ",";
   try{ return new Date(d + "T00:00:00").toLocaleDateString(undefined,{year:"numeric",month:"2-digit",day:"2-digit"}); }
   catch(e){ return d; }
 }
@@ -267,7 +267,7 @@ function renderMilkList(){
     const item = document.createElement("button");
     item.className = "milk-list-item" + (m.id === activeMilkId ? " active" : "");
     item.innerHTML = `<span>${escapeHtml(m.name)}</span>
-      <span class="grade-chip" style="color:${gradeColor(latest?.grade)}">${latest ? latest.grade : "—"}${avgStars!==null ? " "+starsStr(avgStars).slice(0,1) : ""}</span>`;
+      <span class="grade-chip" style="color:${gradeColor(latest?.grade)}">${latest ? latest.grade : ","}${avgStars!==null ? " "+starsStr(avgStars).slice(0,1) : ""}</span>`;
     item.addEventListener("click", ()=> selectMilk(m.id));
     list.appendChild(item);
   });
@@ -353,9 +353,9 @@ function renderMilkDetail(){
           <div class="stars-row">${starsStr(rev.stars)}</div>
           <div class="meta-table">
             <div><b>Date:</b> ${fmtDate(rev.date)}</div>
-            <div><b>Price:</b> ${rev.price ? "$"+Number(rev.price).toFixed(2) : "—"}</div>
-            <div><b>Size:</b> ${escapeHtml(rev.size || "—")}</div>
-            <div><b>Source:</b> ${escapeHtml(rev.source || "—")}</div>
+            <div><b>Price:</b> ${rev.price ? "$"+Number(rev.price).toFixed(2) : ","}</div>
+            <div><b>Size:</b> ${escapeHtml(rev.size || ",")}</div>
+            <div><b>Source:</b> ${escapeHtml(rev.source || ",")}</div>
           </div>
         </div>
       </div>
@@ -529,7 +529,7 @@ async function viewUserReviews(uid){
       const milk = allMilks.find(m=>m.id === milkId);
       const card = document.createElement("div");
       card.className = "mini-review-card";
-      card.innerHTML = `<b>${escapeHtml(milk ? milk.name : "Unknown milk")}</b> — ${d.grade}, ${starsStr(d.stars)} — ${fmtDate(d.date)}
+      card.innerHTML = `<b>${escapeHtml(milk ? milk.name : "Unknown milk")}</b> , ${d.grade}, ${starsStr(d.stars)} , ${fmtDate(d.date)}
         <br><span style="font-family:var(--font-body);">${escapeHtml(d.finalWord || d.flavorNote || "")}</span>`;
       detailEl.appendChild(card);
     });
