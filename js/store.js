@@ -7,6 +7,7 @@ const KEYS = {
   orders: "milkmarks.orders.v1",
   sales: "milkmarks.sales.v1",
   settings: "milkmarks.settings.v1",
+  ticket: "milkmarks.pos.ticket.v1",
 };
 
 function read(key, fallback) {
@@ -118,9 +119,17 @@ export function setCartQty(productId, qty) {
   return saveCart(cart);
 }
 
+export function bottlesOutFor(lines) {
+  return (lines || []).reduce((sum, line) => {
+    const product = getProduct(line.id);
+    return product && product.glassBottle ? sum + Number(line.qty || 0) : sum;
+  }, 0);
+}
+
 export function setBottlesReturned(n) {
   const cart = getCart();
-  cart.bottlesReturned = Math.max(0, Number(n) || 0);
+  const maxReturn = bottlesOutFor(cart.lines);
+  cart.bottlesReturned = Math.max(0, Math.min(Number(n) || 0, maxReturn));
   return saveCart(cart);
 }
 
@@ -134,13 +143,32 @@ export function lineAmount(product, qty) {
 
 export function summarizeLines(lines, extras) {
   const settings = getSettings();
-  const bottlesReturned = extras && extras.bottlesReturned ? Number(extras.bottlesReturned) : 0;
-  const discount = extras && extras.discount ? Number(extras.discount) : 0;
+  let bottlesReturned = extras && extras.bottlesReturned ? Number(extras.bottlesReturned) : 0;
+  let discount = extras && extras.discount ? Number(extras.discount) : 0;
   let subtotal = 0;
   let bottlesOut = 0;
   const detailed = [];
 
   (lines || []).forEach((line) => {
+    if (line.custom) {
+      const qty = Math.max(0, Number(line.qty) || 0);
+      const price = Math.max(0, Number(line.price) || 0);
+      const amount = lineAmount({ price }, qty);
+      subtotal += amount;
+      detailed.push({
+        id: line.id,
+        name: line.name || "Custom item",
+        unit: line.unit || "each",
+        qty,
+        price,
+        amount,
+        category: "market",
+        glassBottle: false,
+        soldByWeight: false,
+        custom: true,
+      });
+      return;
+    }
     const product = getProduct(line.id);
     if (!product) return;
     const qty = Number(line.qty) || 0;
@@ -160,12 +188,14 @@ export function summarizeLines(lines, extras) {
     });
   });
 
+  bottlesReturned = Math.max(0, Math.min(bottlesReturned, bottlesOut));
+  discount = Math.max(0, Math.min(discount, subtotal));
   const deposit = roundMoney(bottlesOut * SHOP.bottleDeposit);
-  const credit = roundMoney(Math.min(bottlesReturned, 99) * SHOP.bottleDeposit);
+  const credit = roundMoney(bottlesReturned * SHOP.bottleDeposit);
   const afterDiscount = Math.max(0, roundMoney(subtotal - discount));
   const tax = roundMoney(afterDiscount * (settings.taxRate || 0));
   const deliveryFee = extras && extras.deliveryFee ? Number(extras.deliveryFee) : 0;
-  const total = roundMoney(afterDiscount + tax + deposit - credit + deliveryFee);
+  const total = Math.max(0, roundMoney(afterDiscount + tax + deposit - credit + deliveryFee));
 
   return {
     lines: detailed,
@@ -211,6 +241,12 @@ export function placeOnlineOrder(payload) {
   if (!summary.lines.length) {
     throw new Error("Cart is empty.");
   }
+  if (summary.total < 0) {
+    throw new Error("Order total cannot be negative.");
+  }
+  if (payload.fulfillment === "delivery" && !(payload.customer && payload.customer.address)) {
+    throw new Error("Enter a delivery address.");
+  }
   summary.lines.forEach((line) => {
     if (line.qty > getStock(line.id)) {
       throw new Error(line.name + " does not have enough on the shelf.");
@@ -248,12 +284,16 @@ export function getSales() {
 }
 
 export function recordPosSale(payload) {
+  if (!payload.summary || payload.summary.total < 0) {
+    throw new Error("Sale total cannot be negative.");
+  }
   payload.lines.forEach((line) => {
+    if (line.custom) return;
     if (line.qty > getStock(line.id)) {
       throw new Error(line.name + " does not have enough on the shelf.");
     }
   });
-  takeStock(payload.lines);
+  takeStock(payload.lines.filter((line) => !line.custom));
   const sale = {
     id: uid("sale"),
     number: String(2000 + getSales().length + 1),
@@ -279,9 +319,19 @@ export function endOfDaySummary(isoDate) {
   const itemCounts = {};
   let gross = 0;
   let tickets = sales.length;
+  let categorySales = 0;
+  let discounts = 0;
+  let tax = 0;
+  let deposits = 0;
+  let bottleCredit = 0;
 
   sales.forEach((sale) => {
     gross += sale.summary.total;
+    categorySales += sale.summary.subtotal;
+    discounts += sale.summary.discount || 0;
+    tax += sale.summary.tax || 0;
+    deposits += sale.summary.deposit || 0;
+    bottleCredit += sale.summary.bottleCredit || 0;
     const tender = sale.tender || "other";
     byTender[tender] = roundMoney((byTender[tender] || 0) + sale.summary.total);
     sale.summary.lines.forEach((line) => {
@@ -298,9 +348,24 @@ export function endOfDaySummary(isoDate) {
     date: isoDate || todayISO(),
     tickets,
     gross: roundMoney(gross),
+    categorySales: roundMoney(categorySales),
+    discounts: roundMoney(discounts),
+    tax: roundMoney(tax),
+    deposits: roundMoney(deposits),
+    bottleCredit: roundMoney(bottleCredit),
     byCategory,
     byTender,
     items: Object.values(itemCounts).sort((a, b) => b.amount - a.amount),
     sales,
+    onlineOrders: getOrders().filter((o) => todayISO(new Date(o.createdAt)) === (isoDate || todayISO())).length,
   };
+}
+
+export function getPosTicket() {
+  return read(KEYS.ticket, null);
+}
+
+export function savePosTicket(ticket) {
+  write(KEYS.ticket, ticket);
+  return ticket;
 }

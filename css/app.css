@@ -1,5 +1,6 @@
 /* App layout on top of the Milk Marks design stylesheet. */
 
+:root { --text-xs: .875rem; }
 button { font-family: inherit; }
 .icon { width: 24px; height: 24px; flex: none; }
 .hidden { display: none !important; }
@@ -8,13 +9,18 @@ button { font-family: inherit; }
   background: var(--ink);
   color: var(--paper-light);
   text-align: center;
-  font: 700 .8125rem/1.6 var(--font-mono);
+  font: 700 .875rem/1.6 var(--font-mono);
   letter-spacing: .08em;
   padding: .35rem .75rem;
 }
 
 .header-inner { min-height: 62px; }
-.brand-lockup { gap: 5px; }
+.brand-lockup {
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+}
 .brand-lockup > svg { width: 28px; height: 35px; color: var(--accent); }
 .cart-btn { display: flex; align-items: center; gap: 7px; }
 
@@ -25,7 +31,7 @@ button { font-family: inherit; }
   align-items: center;
   min-height: 44px;
   border-bottom: 1px solid var(--control);
-  font: .8125rem var(--font-mono);
+  font: .875rem var(--font-mono);
 }
 .nav-mini a {
   color: var(--ink);
@@ -67,7 +73,7 @@ button { font-family: inherit; }
   pointer-events: none;
 }
 .hero-art .top {
-  font: 700 .75rem/1.1 var(--font-mono);
+  font: 700 .875rem/1.1 var(--font-mono);
   letter-spacing: .12em;
   padding-top: 5px;
 }
@@ -318,6 +324,50 @@ button { font-family: inherit; }
   letter-spacing: .05em;
 }
 .cart-actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; gap: 8px; }
+.cart-actions .btn { min-width: 0; white-space: normal; }
+.order-card {
+  border: 1.5px solid var(--control);
+  background: var(--paper-light);
+  padding: .85rem;
+  margin-bottom: .75rem;
+}
+.order-card .cart-actions { grid-template-columns: 1fr 1fr; }
+.pos-pay-dock { flex: none; }
+.back-link, .section-head a, .ledger-table a, .text-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.pos .back-link, .pos .ledger-table a { min-height: 56px; }
+.pos-header .brand {
+  min-height: 56px;
+  display: inline-flex;
+  align-items: center;
+}
+.choice { min-height: 44px; }
+.pos .choice { min-height: 56px; }
+.stepper input { min-width: 44px; }
+.product-detail > * { min-width: 0; }
+
+.nav-mini,
+.site-footer,
+.stock-note,
+.ledger-table th,
+.stamp,
+.stamp--paid,
+.tile-cat,
+.art-top,
+.art-bottom,
+.in-cart,
+.topnote,
+.eyebrow,
+.cart-table th,
+.cart-table small,
+.pay-title,
+.catalog-foot,
+.featured .meta {
+  font-size: .875rem;
+}
 .catalog-foot {
   min-height: 20px;
   display: flex;
@@ -363,6 +413,7 @@ button { font-family: inherit; }
   .hero-art > svg { width: 150px; height: 180px; }
   .checkout-grid { grid-template-columns: 1.1fr .9fr; }
   .product-art { aspect-ratio: 4 / 3.4; height: auto; }
+  .product-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 @media (min-width: 1024px) {
@@ -373,7 +424,38 @@ button { font-family: inherit; }
 @media (min-width: 900px) and (orientation: landscape) {
   .pos-page { overflow: auto; flex: 1; }
   #pos-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #pos-main .pos-layout { flex: 1; }
+  #pos-main .pos-layout { flex: 1; min-height: 0; }
+  .pos-register, .pos-cart { min-height: 0; height: 100%; max-height: 100%; }
+  .pos-register { overflow: hidden; }
+  .pos-cart {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pos-cart-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .pos-pay-dock { flex: none; }
+  .pos-cart .field { margin-bottom: .35rem; }
+  .pos-cart .notice { margin: .4rem 0; padding: .45rem .6rem; }
+  .pos-cart .notice p { margin: 0; font-size: .875rem; }
+}
+
+@media (max-width: 899px), (orientation: portrait) {
+  .pos-register[data-open="true"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .pos-register[data-open="true"] .pos-cart {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pos-register[data-open="true"] .pos-pay-dock {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper-light);
+    padding-top: .5rem;
+  }
 }
 
 @media print {

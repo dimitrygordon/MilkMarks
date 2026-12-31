@@ -114,7 +114,7 @@ export const PRODUCTS = [
     rawMilk: true,
     art: "milk-bottle",
     description:
-      "Straight from our cows, cooled, and bottled in glass. The cream rises to the top, so give it a shake or skim it off. Sold under demo farm-direct pickup, state rule still to confirm.",
+      "Straight from our cows, cooled, and bottled in glass. The cream rises to the top, so give it a shake or skim it off. Keep it cold after you take it home.",
   },
   {
     id: "raw-milk-gallon",
@@ -129,7 +129,7 @@ export const PRODUCTS = [
     rawMilk: true,
     art: "milk-bottle",
     description:
-      "Straight from our cows, cooled, and bottled in glass. The cream rises to the top, so give it a shake or skim it off. Sold under demo farm-direct pickup, state rule still to confirm.",
+      "Straight from our cows, cooled, and bottled in glass. The cream rises to the top, so give it a shake or skim it off. Keep it cold after you take it home.",
   },
   {
     id: "cream-pint",
@@ -497,7 +497,7 @@ export const PRODUCTS = [
     stock: 16,
     art: "soap",
     description:
-      "A gentle bar for faces and little kids. Demo note: confirm a goat milk source before launch, or rename to Milk & Honey Soap.",
+      "A gentle bar for faces and little kids.",
   },
   {
     id: "milk-share-box",

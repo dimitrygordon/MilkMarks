@@ -38,7 +38,7 @@ export const COPY = {
 
 export function lowStockLine(count, unit) {
   const n = Number(count);
-  const label = Number.isInteger(n) ? String(n) : n.toFixed(1);
+  const label = Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
   const unitBit = unit ? " " + unit : "";
   return "Only " + label + unitBit + " left on the shelf.";
 }
@@ -96,7 +96,7 @@ export function rawMilkNotice(shop) {
   return (
     "Raw milk is not pasteurized. Keep it cold, at 40°F or below, and use it within " +
     shop.rawMilkDays +
-    " days. Raw milk rules are different in every state, so read up on what applies where you live. Demo note: confirm the farm's state rules, such as herdshare or farm-direct only, before launch."
+    " days. Raw milk rules are different in every state, so read up on what applies where you live."
   );
 }
 

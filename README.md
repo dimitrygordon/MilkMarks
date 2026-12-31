@@ -56,6 +56,4 @@ To plug in Stripe or Square later:
 - Goat Milk & Honey Soap assumes a goat milk source. Rename it if that is not true.
 - Inventory, orders, and sales live in this browser only.
 
-## Old site
-
-The previous dairy inspection archive is in `archive/dairy-inspection-archive/`.
+The previous dairy inspection archive was removed from this branch. Git history still has those files.

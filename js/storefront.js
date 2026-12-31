@@ -25,6 +25,7 @@ import {
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
 import { escapeHtml, formatDateLong, money, monthName } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
+import { openDialog } from "./a11y.js";
 import {
   addToCart,
   cartCount,
@@ -63,8 +64,8 @@ function route() {
 function stockNote(product) {
   const stock = getStock(product.id);
   if (stock <= 0) return COPY.soldOut;
-  if (stock <= 4) return lowStockLine(stock, product.soldByWeight ? product.unit : "");
-  return "On the shelf: " + stock + " " + product.unit;
+  if (stock <= 4) return lowStockLine(stock, product.unit);
+  return stock + " " + product.unit + " on the shelf";
 }
 
 function rawMilkBlock() {
@@ -162,14 +163,14 @@ function bindFilters(active, term) {
       location.hash = id === "all" ? "#/ledger" : "#/ledger/" + id;
     });
   });
-  const search = document.getElementById("search");
+  const search = document.getElementById("shop-search");
   if (search) {
     search.addEventListener("input", () => {
       const next = search.value;
       const path = active === "all" ? "#/ledger" : "#/ledger/" + active;
       history.replaceState(null, "", path + (next ? "?q=" + encodeURIComponent(next) : ""));
       renderLedger(active, next);
-      const box = document.getElementById("search");
+      const box = document.getElementById("shop-search");
       box.focus();
       box.setSelectionRange(next.length, next.length);
     });
@@ -273,11 +274,11 @@ function renderLedger(categoryId, term) {
   main.innerHTML =
     '<div class="section-head"><h1>' +
     (stall ? escapeHtml(stall.name) : "The Shop") +
-    "</h1><a href=\"#/\">Home</a></div>" +
+    '</h1><a class="text-link" href="#/">Home</a></div>' +
     (stall ? "<p>" + escapeHtml(stall.blurb) + "</p>" : "") +
     (cat === "dairy" || cat === "shares" || cat === "all" ? rawMilkBlock() : "") +
-    '<div class="field"><label for="search">Search products</label>' +
-    '<input class="input" id="search" type="search" placeholder="Milk, eggs, honey" value="' +
+    '<div class="field"><label for="shop-search">Search products</label>' +
+    '<input class="input" id="shop-search" type="search" placeholder="Milk, eggs, honey" value="' +
     escapeHtml(q) +
     '"></div>' +
     filterChips(["dairy", "eggs", "meat", "hive", "market"].includes(cat) ? cat : cat === "all" ? "all" : "market") +
@@ -297,7 +298,7 @@ function renderProduct(id) {
   const stock = getStock(product.id);
   const step = product.soldByWeight ? 0.5 : 1;
   main.innerHTML =
-    '<p><a href="#/ledger">Back to the shop</a></p>' +
+    '<p><a class="back-link" href="#/ledger">Back to the shop</a></p>' +
     '<article class="product-detail" data-category="' +
     visualCategory(product) +
     '">' +
@@ -428,7 +429,7 @@ function openCart() {
   cartRoot.innerHTML =
     '<div class="cart-drawer" id="cart-drawer">' +
     '<div class="cart-backdrop" data-close="1"></div>' +
-    '<aside class="cart-panel" role="dialog" aria-labelledby="cart-title">' +
+    '<aside class="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cart-title" id="cart-dialog">' +
     '<div class="cart-head"><h2 id="cart-title">' +
     COPY.cartTitle +
     '</h2><button class="btn btn--secondary" type="button" data-close="1">Close</button></div>' +
@@ -464,6 +465,8 @@ function openCart() {
       openCart();
     });
   }
+  const dialog = document.getElementById("cart-dialog");
+  if (dialog) openDialog(dialog, closeCart);
 }
 
 function closeCart() {
@@ -479,6 +482,46 @@ function updateCartCount() {
 function deliveryFeeFor(method, subtotal) {
   if (method !== "delivery") return 0;
   return subtotal >= SHOP.deliveryFreeOver ? 0 : SHOP.deliveryFee;
+}
+
+let checkoutBusy = false;
+let checkoutDraft = {
+  method: "pickup",
+  day: "",
+  first: "",
+  last: "",
+  phone: "",
+  email: "",
+  address: "",
+  pay: "pickup",
+  decline: false,
+};
+
+function captureCheckoutDraft() {
+  const form = document.getElementById("checkout-form");
+  if (!form) return;
+  checkoutDraft = {
+    method: form.method.value,
+    day: form.day.value,
+    first: form.first.value,
+    last: form.last.value,
+    phone: form.phone.value,
+    email: form.email.value,
+    address: form.address.value,
+    pay: form.pay.value,
+    decline: form.decline.checked,
+  };
+}
+
+function restoreCheckoutDraft(form) {
+  if (checkoutDraft.method) form.method.value = checkoutDraft.method;
+  form.first.value = checkoutDraft.first || "";
+  form.last.value = checkoutDraft.last || "";
+  form.phone.value = checkoutDraft.phone || "";
+  form.email.value = checkoutDraft.email || "";
+  form.address.value = checkoutDraft.address || "";
+  if (checkoutDraft.pay) form.pay.value = checkoutDraft.pay;
+  form.decline.checked = !!checkoutDraft.decline;
 }
 
 function renderCheckout() {
@@ -502,8 +545,8 @@ function renderCheckout() {
     '<div class="field"><label for="last">Last name</label><input class="input" id="last" name="last" required autocomplete="family-name"></div>' +
     '<div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" required autocomplete="tel"></div>' +
     '<div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email"></div>' +
-    '<div class="field" id="address-field"><label for="address">Porch or delivery note</label><textarea class="input" id="address" name="address" rows="3"></textarea></div>' +
-    "<h2>Payment bones</h2>" +
+    '<div class="field" id="address-field"><label for="address">Delivery address</label><textarea class="input" id="address" name="address" rows="3"></textarea></div>' +
+    "<h2>Payment</h2>" +
     "<p>Demo mode, no real charge. Pay at pickup, or try the mock card.</p>" +
     '<label class="choice"><input type="radio" name="pay" value="pickup" checked> Pay when you pick up</label>' +
     '<label class="choice"><input type="radio" name="pay" value="card"> Demo card (mock)</label>' +
@@ -519,6 +562,7 @@ function renderCheckout() {
 
   const form = document.getElementById("checkout-form");
   const daySelect = document.getElementById("day-select");
+  restoreCheckoutDraft(form);
 
   function fillDays() {
     const method = form.method.value;
@@ -531,29 +575,42 @@ function renderCheckout() {
     daySelect.innerHTML = days
       .map((d) => '<option value="' + d.id + '">' + escapeHtml(d.label) + "</option>")
       .join("");
-    document.getElementById("address-field").style.display = method === "delivery" ? "grid" : "none";
+    const addressField = document.getElementById("address-field");
+    addressField.style.display = method === "delivery" ? "grid" : "none";
+    form.address.required = method === "delivery";
+    if (checkoutDraft.day) daySelect.value = checkoutDraft.day;
     refreshSummary();
   }
 
   function refreshSummary() {
-    const fee = deliveryFeeFor(form.method.value, base.subtotal);
+    const fee = deliveryFeeFor(form.method.value, summarizeCart(getCart()).subtotal);
     const summary = summarizeCart(getCart(), { deliveryFee: fee });
     document.getElementById("checkout-summary").innerHTML = cartTable(summary, true) + totalsHtml(summary);
     document.querySelectorAll("#checkout-summary [data-qty]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        captureCheckoutDraft();
         const line = getCart().lines.find((l) => l.id === btn.dataset.qty);
-        setCartQty(btn.dataset.qty, (line ? line.qty : 0) + Number(btn.dataset.delta));
+        const step = getProduct(btn.dataset.qty).soldByWeight ? 0.5 : 1;
+        setCartQty(btn.dataset.qty, (line ? line.qty : 0) + Number(btn.dataset.delta) * step);
         updateCartCount();
-        renderCheckout();
+        if (!getCart().lines.length) renderCheckout();
+        else refreshSummary();
       });
     });
   }
 
-  form.querySelectorAll('input[name="method"]').forEach((el) => el.addEventListener("change", fillDays));
+  form.querySelectorAll('input[name="method"]').forEach((el) => el.addEventListener("change", () => {
+    captureCheckoutDraft();
+    fillDays();
+  }));
   fillDays();
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (checkoutBusy) return;
+    checkoutBusy = true;
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
     const err = document.getElementById("checkout-error");
     err.textContent = "";
     const method = form.method.value;
@@ -571,6 +628,8 @@ function renderCheckout() {
       });
       if (intent.status === "declined") {
         err.textContent = "Error: " + intent.message;
+        checkoutBusy = false;
+        if (submit) submit.disabled = false;
         return;
       }
       const captured = await provider.capture(intent.id);
@@ -603,6 +662,8 @@ function renderCheckout() {
       location.hash = "#/entry/" + order.id;
     } catch (ex) {
       err.textContent = "Error: " + ex.message;
+      checkoutBusy = false;
+      if (submit) submit.disabled = false;
     }
   });
 }
@@ -659,7 +720,7 @@ function renderConfirm(id) {
   const method = order.fulfillment === "delivery" ? "delivery" : "pickup";
   const paid = order.payment.status === "succeeded";
   main.innerHTML =
-    '<section class="paper receipt-screen" id="receipt">' +
+    '<section class="paper receipt-screen" id="order-receipt">' +
     "<header><h1>Milk Marks</h1>" +
     '<p class="num">Receipt ' +
     escapeHtml(order.number) +
@@ -684,11 +745,11 @@ function renderConfirm(id) {
       ? '<p style="margin-top:1.5rem"><span class="stamp stamp--paid">PAID</span></p>'
       : "<p>Payment pending</p>") +
     "<p>Payment: " +
-    escapeHtml(order.payment.label || "Demo mode, no real charge") +
+    escapeHtml(paid ? order.payment.label || "Demo mode, no real charge" : "Pay at pickup") +
     "</p>" +
     '<div class="signature">Customer signature</div>' +
     '<footer class="receipt-footer"><p>' +
-    COPY.storeReceipts[0] +
+    (paid ? COPY.storeReceipts[0] : "Entered in the ledger. Pay when you pick up.") +
     "</p><p>" +
     enteredLedgerFooter(formatDateLong(created)) +
     "</p></footer>" +
@@ -708,7 +769,7 @@ function renderPage() {
         orders
           .map(
             (o) =>
-              '<tr><td><a href="#/entry/' +
+              '<tr><td><a class="text-link" href="#/entry/' +
               o.id +
               '">No. ' +
               o.number +
@@ -770,6 +831,7 @@ function renderNotFound() {
 function render() {
   toastEl.classList.add("hidden");
   closeCart();
+  window.scrollTo(0, 0);
   const { hash, parts } = route();
   const query = hash.includes("?") ? hash.split("?")[1] : "";
   const params = new URLSearchParams(query);
@@ -790,9 +852,27 @@ function render() {
 }
 
 document.getElementById("btn-cart").addEventListener("click", openCart);
+document.getElementById("skip-link").addEventListener("click", (e) => {
+  e.preventDefault();
+  main.focus();
+});
 window.addEventListener("hashchange", render);
 window.addEventListener("storage", () => {
   updateCartCount();
-  render();
+  const hash = location.hash.replace(/^#/, "");
+  if (hash.startsWith("/settle") && document.getElementById("checkout-form")) {
+    captureCheckoutDraft();
+    const summaryHost = document.getElementById("checkout-summary");
+    if (summaryHost) {
+      const form = document.getElementById("checkout-form");
+      const fee = deliveryFeeFor(form.method.value, summarizeCart(getCart()).subtotal);
+      const summary = summarizeCart(getCart(), { deliveryFee: fee });
+      summaryHost.innerHTML = cartTable(summary, true) + totalsHtml(summary);
+    }
+    return;
+  }
+  if (hash.startsWith("/item/") || hash.startsWith("/ledger") || !hash || hash === "/") {
+    render();
+  }
 });
 render();
