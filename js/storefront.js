@@ -6,6 +6,7 @@ import {
   getCategory,
   getProduct,
   hasRawMilk,
+  milkVariants,
   searchProducts,
   visualCategory,
 } from "./catalog.js";
@@ -24,7 +25,7 @@ import {
   rawMilkNotice,
 } from "./copy.js";
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, money, setError, stockCountLabel } from "./format.js";
+import { escapeHtml, formatDate, formatQty, money, qtyLabel, setError, stockCountLabel } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import { openDialog } from "./a11y.js";
 import {
@@ -115,6 +116,7 @@ function productCard(product) {
     '">' +
     productLabel(product) +
     '<div class="product-info">' +
+    '<div class="stamp-row">' +
     (soldOut
       ? '<span class="stamp stamp--sold-out">SOLD OUT</span>'
       : product.rawMilk
@@ -122,6 +124,7 @@ function productCard(product) {
         : product.fresh
           ? '<span class="stamp stamp--fresh">Fresh</span>'
           : "") +
+    "</div>" +
     '<h3><a href="#/item/' +
     product.id +
     '">' +
@@ -301,6 +304,35 @@ function renderLedger(categoryId, term) {
   bindFilters(cat, q);
 }
 
+function milkSizePicker(product) {
+  if (!product.rawMilk || product.id === "milk-share-box") return "";
+  const sizes = milkVariants();
+  if (!sizes.some((item) => item.id === product.id)) return "";
+  return (
+    '<div class="size-picker" role="group" aria-label="Milk size">' +
+    sizes
+      .map((item) => {
+        const current = item.id === product.id;
+        const stock = getStock(item.id);
+        return (
+          '<a class="chip" href="#/item/' +
+          item.id +
+          '"' +
+          (current ? ' aria-current="true" aria-selected="true"' : "") +
+          ">" +
+          escapeHtml(item.unit) +
+          " · " +
+          money(item.price) +
+          " · " +
+          escapeHtml(stockCountLabel(stock, item.unit)) +
+          "</a>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+
 function renderProduct(id) {
   const product = getProduct(id);
   if (!product) {
@@ -331,6 +363,7 @@ function renderProduct(id) {
     " · " +
     escapeHtml(product.unit) +
     "</p>" +
+    milkSizePicker(product) +
     '<p class="stock-note' +
     (stock > 0 && stock <= 4 ? " low-stock" : "") +
     '">' +
@@ -798,16 +831,18 @@ function receiptTable(summary, dateLabel) {
         "<tr><td class=\"col-date\" data-label=\"Date\">" +
         dateLabel +
         '</td><td class="col-item" data-label="Item">' +
-        escapeHtml(line.name + (line.unit ? ", " + line.unit : "")) +
-        "<small>" +
-        escapeHtml(line.qty + (line.unit === "lb" ? " lb" : " × " + line.unit)) +
+        escapeHtml(line.name) +
+        '<small class="item-unit">' +
+        escapeHtml(line.unit) +
+        "</small><small class=\"item-line\">" +
+        escapeHtml(qtyLabel(line.qty, line.unit)) +
         " at " +
         money(line.price) +
         (line.unit === "lb" ? " / lb" : "") +
         "</small>" +
         '</td><td class="col-qty numeric" data-label="Qty">' +
-        line.qty +
-        '</td><td class="col-unit numeric" data-label="Unit">' +
+        escapeHtml(formatQty(line.qty)) +
+        '</td><td class="col-unit numeric" data-label="Each">' +
         money(line.price) +
         '</td><td class="col-amount numeric" data-label="Amount">' +
         money(line.amount) +
@@ -820,7 +855,7 @@ function receiptTable(summary, dateLabel) {
       dateLabel +
       '</td><td class="col-item" data-label="Item">Glass bottle deposit</td><td class="col-qty numeric" data-label="Qty">' +
       summary.bottlesOut +
-      '</td><td class="col-unit numeric" data-label="Unit">' +
+      '</td><td class="col-unit numeric" data-label="Each">' +
       money(SHOP.bottleDeposit) +
       '</td><td class="col-amount numeric" data-label="Amount">' +
       money(summary.deposit) +
@@ -828,7 +863,8 @@ function receiptTable(summary, dateLabel) {
     : "";
   return (
     '<table class="ledger-table ledger-table--receipt"><caption class="sr-only">Receipt entries</caption>' +
-    "<thead><tr><th scope=\"col\">Date</th><th scope=\"col\">Item</th><th scope=\"col\" class=\"numeric\">Qty</th><th scope=\"col\" class=\"numeric\">Unit</th><th scope=\"col\" class=\"numeric\">Amount</th></tr></thead><tbody>" +
+    '<colgroup><col class="col-date"><col class="col-item"><col class="col-qty"><col class="col-unit"><col class="col-amount"></colgroup>' +
+    "<thead><tr><th scope=\"col\">Date</th><th scope=\"col\">Item</th><th scope=\"col\" class=\"numeric\">Qty</th><th scope=\"col\" class=\"numeric\">Each</th><th scope=\"col\" class=\"numeric\">Amount</th></tr></thead><tbody>" +
     rows +
     depositRow +
     "</tbody></table>"
@@ -866,7 +902,7 @@ function renderConfirm(id) {
     '<p class="stock-note">' +
     escapeHtml(confirmSmallLine(order.number, formatDate(created), created.toLocaleDateString("en-US", { month: "long" }))) +
     "</p>" +
-    receiptTable(order.summary, formatDate(created)) +
+    receiptTable(order.summary, created.toLocaleDateString("en-US", { month: "short", day: "numeric" })) +
     '<p class="num">Running total: ' +
     money(order.summary.total) +
     "</p>" +
@@ -899,7 +935,7 @@ function renderPage() {
     COPY.orderHistory +
     "</h2>" +
     (orders.length
-      ? '<table class="ledger-table"><thead><tr><th scope="col">Order</th><th scope="col">Day</th><th scope="col" class="numeric">Total</th></tr></thead><tbody>' +
+      ? '<table class="ledger-table store-orders"><thead><tr><th scope="col">Order</th><th scope="col">Day</th><th scope="col" class="numeric">Total</th></tr></thead><tbody>' +
         orders
           .map(
             (o) =>
@@ -916,27 +952,53 @@ function renderPage() {
               "</td></tr>"
           )
           .join("") +
-        "</tbody></table>"
+        '</tbody></table><div class="store-order-cards">' +
+        orders
+          .map(
+            (o) =>
+              '<article class="store-order-card"><p><a class="text-link" href="#/entry/' +
+              o.id +
+              '">No. ' +
+              o.number +
+              "</a><strong>" +
+              money(o.summary.total) +
+              "</strong></p><p>" +
+              escapeHtml(o.customer.first + " " + o.customer.last) +
+              "</p><p>" +
+              escapeHtml(o.pickupDay) +
+              "</p></article>"
+          )
+          .join("") +
+        "</div>"
       : "<p>" + COPY.emptyCart + "</p>");
 }
 
 function renderFarm() {
   main.innerHTML =
-    '<div class="prose"><p class="eyebrow">Our Farm</p><h1>' +
+    '<div class="prose farm-page"><p class="eyebrow">Our Farm</p><h1>' +
     COPY.aboutTitle +
     "</h1>" +
+    '<div class="farm-art" aria-hidden="true">' +
+    iconSvg("#milk", "farm-bottle") +
+    "</div>" +
     aboutParagraphs(SHOP).map((p) => "<p>" + escapeHtml(p) + "</p>").join("") +
-    CATEGORIES.map(
-      (c) =>
-        '<p><a class="text-link" href="#/ledger/' +
+    '<div class="farm-cats">' +
+    CATEGORIES.map((c) => {
+      const icons = { dairy: "#milk", eggs: "#egg", meat: "#steer", hive: "#honey", pantry: "#jar", garden: "#basket", wash: "#jar", shares: "#milk" };
+      const icon = icons[c.id] || "#basket";
+      return (
+        '<a class="farm-cat" href="#/ledger/' +
         c.id +
         '">' +
+        iconSvg(icon, "farm-cat-icon") +
+        "<span><strong>" +
         escapeHtml(c.name) +
-        "</a></p><p>" +
+        "</strong><span>" +
         escapeHtml(c.blurb) +
-        "</p>"
-    ).join("") +
-    "</div>";
+        "</span></span></a>"
+      );
+    }).join("") +
+    "</div></div>";
 }
 
 function renderPickup() {
@@ -1010,6 +1072,12 @@ function render() {
 
 const navMenuBtn = document.getElementById("nav-menu-btn");
 const navMenu = document.getElementById("nav-menu");
+function closeNavMenu(restoreFocus) {
+  if (!navMenuBtn || !navMenu || navMenu.hasAttribute("hidden")) return;
+  navMenu.setAttribute("hidden", "");
+  navMenuBtn.setAttribute("aria-expanded", "false");
+  if (restoreFocus) navMenuBtn.focus();
+}
 if (navMenuBtn && navMenu) {
   navMenuBtn.addEventListener("click", () => {
     const open = navMenu.hasAttribute("hidden");
@@ -1018,10 +1086,12 @@ if (navMenuBtn && navMenu) {
     navMenuBtn.setAttribute("aria-expanded", open ? "true" : "false");
   });
   navMenu.querySelectorAll("a").forEach((a) => {
-    a.addEventListener("click", () => {
-      navMenu.setAttribute("hidden", "");
-      navMenuBtn.setAttribute("aria-expanded", "false");
-    });
+    a.addEventListener("click", () => closeNavMenu(false));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || navMenu.hasAttribute("hidden")) return;
+    e.preventDefault();
+    closeNavMenu(true);
   });
 }
 document.getElementById("btn-cart").addEventListener("click", openCart);

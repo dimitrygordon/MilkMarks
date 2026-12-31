@@ -1,7 +1,7 @@
 import { SHOP, getCategory, getProduct, searchProducts, visualCategory } from "./catalog.js";
 import { COPY, bottlesOutFooter, lowStockLine, rawMilkNotice } from "./copy.js";
 import { SPRITE, VISUAL, iconHref, iconSvg, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
+import { escapeHtml, formatDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import {
   endOfDaySummary,
@@ -802,16 +802,18 @@ function receiptMarkup(sale) {
         '<tr><td class="col-date" data-label="Date">' +
         dateShort +
         '</td><td class="col-item" data-label="Item">' +
-        escapeHtml(line.name + (line.unit ? ", " + line.unit : "")) +
-        "<small>" +
-        escapeHtml(line.qty + (line.unit === "lb" ? " lb" : " × " + line.unit)) +
+        escapeHtml(line.name) +
+        '<small class="item-unit">' +
+        escapeHtml(line.unit) +
+        "</small><small class=\"item-line\">" +
+        escapeHtml(qtyLabel(line.qty, line.unit)) +
         " at " +
         money(line.price) +
         (line.unit === "lb" ? " / lb" : "") +
         "</small>" +
         '</td><td class="col-qty numeric" data-label="Qty">' +
-        line.qty +
-        '</td><td class="col-unit numeric" data-label="Unit">' +
+        escapeHtml(formatQty(line.qty)) +
+        '</td><td class="col-unit numeric" data-label="Each">' +
         money(line.price) +
         '</td><td class="col-amount numeric" data-label="Amount">' +
         money(line.amount) +
@@ -824,7 +826,7 @@ function receiptMarkup(sale) {
       dateShort +
       '</td><td class="col-item" data-label="Item">Glass bottle deposit</td><td class="col-qty numeric" data-label="Qty">' +
       sale.summary.bottlesOut +
-      '</td><td class="col-unit numeric" data-label="Unit">' +
+      '</td><td class="col-unit numeric" data-label="Each">' +
       money(SHOP.bottleDeposit) +
       '</td><td class="col-amount numeric" data-label="Amount">' +
       money(sale.summary.deposit) +
@@ -835,7 +837,7 @@ function receiptMarkup(sale) {
       dateShort +
       '</td><td class="col-item" data-label="Item">Bottle return credit</td><td class="col-qty numeric" data-label="Qty">' +
       sale.summary.bottlesReturned +
-      '</td><td class="col-unit numeric" data-label="Unit">' +
+      '</td><td class="col-unit numeric" data-label="Each">' +
       money(SHOP.bottleDeposit) +
       '</td><td class="col-amount numeric" data-label="Amount">-' +
       money(sale.summary.bottleCredit) +
@@ -844,7 +846,7 @@ function receiptMarkup(sale) {
   const discount = sale.summary.discount
     ? '<tr><td class="col-date" data-label="Date">' +
       dateShort +
-      '</td><td class="col-item" data-label="Item">Discount</td><td class="col-qty numeric" data-label="Qty">1</td><td class="col-unit numeric" data-label="Unit">-' +
+      '</td><td class="col-item" data-label="Item">Discount</td><td class="col-qty numeric" data-label="Qty">1</td><td class="col-unit numeric" data-label="Each">-' +
       money(sale.summary.discount) +
       '</td><td class="col-amount numeric" data-label="Amount">-' +
       money(sale.summary.discount) +
@@ -862,7 +864,8 @@ function receiptMarkup(sale) {
     escapeHtml(SHOP.location) +
     "</p></header>" +
     '<table class="ledger-table ledger-table--receipt"><caption class="sr-only">Receipt entries</caption>' +
-    "<thead><tr><th scope=\"col\">Date</th><th scope=\"col\">Item</th><th scope=\"col\" class=\"numeric\">Qty</th><th scope=\"col\" class=\"numeric\">Unit</th><th scope=\"col\" class=\"numeric\">Amount</th></tr></thead><tbody>" +
+    '<colgroup><col class="col-date"><col class="col-item"><col class="col-qty"><col class="col-unit"><col class="col-amount"></colgroup>' +
+    "<thead><tr><th scope=\"col\">Date</th><th scope=\"col\">Item</th><th scope=\"col\" class=\"numeric\">Qty</th><th scope=\"col\" class=\"numeric\">Each</th><th scope=\"col\" class=\"numeric\">Amount</th></tr></thead><tbody>" +
     rows +
     deposit +
     credit +
@@ -916,10 +919,10 @@ function renderReceipt() {
     headerHtml() +
     '<div class="pos-page receipt-screen">' +
     markup.replace('id="print-receipt"', 'id="screen-receipt"') +
-    '<div class="cart-actions no-print" style="margin-top:1rem">' +
+    '<div class="receipt-actions no-print">' +
     '<button class="btn" id="print-58" type="button">Print 58mm</button>' +
-    '<button class="btn btn--secondary" id="print-80" type="button">Print 80mm</button></div>' +
-    '<p class="no-print"><button class="btn btn--secondary" id="new-sale" type="button">New sale</button></p></div>';
+    '<button class="btn btn--secondary" id="print-80" type="button">Print 80mm</button>' +
+    '<button class="btn btn--secondary" id="new-sale" type="button">New sale</button></div></div>';
   printRoot.innerHTML = markup;
   document.getElementById("print-58").onclick = () => printDocument("58");
   document.getElementById("print-80").onclick = () => printDocument("80");
@@ -1077,8 +1080,9 @@ function renderEod() {
     )
     .join("");
   const markup =
-    '<section class="paper day-summary" id="eod-screen">' +
-    "<h1>Milk Marks · Daily Ledger</h1>" +
+    '<section class="ledger-page day-summary" id="eod-screen">' +
+    '<p class="eyebrow">Milk Marks</p>' +
+    '<h1 class="eod-title">Daily ledger</h1>' +
     '<p class="num">Business date ' +
         formatDate(eod.date) +
     " · Booth 01 · Cashier demo</p>" +
@@ -1087,12 +1091,11 @@ function renderEod() {
     '</strong></div><div class="eod-stat"><span>Gross</span><strong>' +
     money(eod.gross) +
     "</strong></div></div>" +
-    "<p>Booth tickets only</p>" +
-    "<p>Online orders today, not in this booth tally: " +
+    '<p class="eod-note">Booth tickets only. Online orders today, not in this booth tally: ' +
     eod.onlineOrders +
     "</p>" +
     "<h2>Sales entries</h2>" +
-    '<table class="ledger-table"><thead><tr><th>Item</th><th class="numeric">Qty</th><th class="numeric">Amount</th></tr></thead><tbody>' +
+    '<table class="ledger-table eod-items"><colgroup><col><col><col></colgroup><thead><tr><th>Item</th><th class="numeric">Qty</th><th class="numeric">Amount</th></tr></thead><tbody>' +
     (itemRows || "<tr><td colspan=3>No booth sales yet today.</td></tr>") +
     "</tbody></table>" +
     "<h2>Tally by category</h2>" +

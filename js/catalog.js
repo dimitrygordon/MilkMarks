@@ -132,6 +132,21 @@ export const PRODUCTS = [
       "Straight from our cows, cooled, and bottled in glass. The cream rises to the top, so give it a shake or skim it off.",
   },
   {
+    id: "raw-milk-quart",
+    name: "Raw Whole Milk",
+    category: "dairy",
+    unit: "quart",
+    price: 4,
+    stock: 10,
+    featured: false,
+    fresh: true,
+    glassBottle: true,
+    rawMilk: true,
+    art: "milk-bottle",
+    description:
+      "Straight from our cows, cooled, and bottled in glass. The cream rises to the top, so give it a shake or skim it off.",
+  },
+  {
     id: "cream-pint",
     name: "Cream",
     category: "dairy",
@@ -517,6 +532,12 @@ export const PRODUCTS = [
 
 export function getProduct(id) {
   return PRODUCTS.find((p) => p.id === id) || null;
+}
+
+export const MILK_SIZES = ["raw-milk-quart", "raw-milk-half", "raw-milk-gallon"];
+
+export function milkVariants() {
+  return MILK_SIZES.map((id) => getProduct(id)).filter(Boolean);
 }
 
 export function getCategory(id) {

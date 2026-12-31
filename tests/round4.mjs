@@ -192,6 +192,115 @@ try {
   for (const link of menu.links) {
     if (!link.visible || !link.hit) fail("phone menu link not fully visible: " + link.text);
   }
+  await shop.goto(BASE + "/#/ledger/eggs", { waitUntil: "networkidle0" });
+  const eggNames = await shop.evaluate(() =>
+    [...document.querySelectorAll(".product-card h3")].map((el) => Math.round(el.getBoundingClientRect().top))
+  );
+  if (eggNames.length >= 2 && Math.abs(eggNames[0] - eggNames[1]) > 2) {
+    fail("egg card names are not aligned: " + eggNames.join(", "));
+  }
+  await shop.goto(BASE + "/#/item/raw-milk-half", { waitUntil: "networkidle0" });
+  const sizes = await shop.evaluate(() =>
+    [...document.querySelectorAll(".size-picker .chip")].map((el) => ({
+      text: el.textContent.replace(/\s+/g, " ").trim(),
+      href: el.getAttribute("href"),
+      current: el.getAttribute("aria-current") === "true",
+      h: el.getBoundingClientRect().height,
+    }))
+  );
+  if (sizes.length !== 3) fail("milk size picker expected 3 choices, got " + sizes.length);
+  if (!sizes.some((size) => size.href === "#/item/raw-milk-quart" && size.text.includes("quart") && size.text.includes("$4.00"))) {
+    fail("quart size is missing its price");
+  }
+  if (!sizes.some((size) => size.href === "#/item/raw-milk-gallon" && size.text.includes("gallon") && size.text.includes("$12.00"))) {
+    fail("gallon size is missing its price");
+  }
+  if (!sizes.some((size) => size.current && size.text.includes("half gallon"))) fail("half gallon is not the current size");
+  if (sizes.some((size) => size.h < 44)) fail("milk size chip is shorter than 44px");
+  const sizeClear = await shop.evaluate(() => {
+    const picker = document.querySelector(".size-picker").getBoundingClientRect();
+    const add = document.getElementById("add").getBoundingClientRect();
+    return picker.bottom <= add.top + 1 || picker.top >= add.bottom - 1;
+  });
+  if (!sizeClear) fail("milk size choices are covered by Add to Order");
+  await shop.$eval('.size-picker a[href="#/item/raw-milk-quart"]', (el) => {
+    el.scrollIntoView({ block: "center" });
+    el.click();
+  });
+  await shop.waitForFunction(() => location.hash.includes("raw-milk-quart") && document.querySelector(".product-detail .price").textContent.includes("quart"));
+  const quart = await shop.evaluate(() => ({
+    price: document.querySelector(".product-detail .price").textContent,
+    stock: document.querySelector(".product-detail .stock-note").textContent,
+    current: document.querySelector('.size-picker [aria-current="true"]').textContent,
+  }));
+  if (!quart.price.includes("$4.00") || !quart.price.includes("quart")) fail("quart page did not show its price and unit");
+  if (!quart.stock.includes("10")) fail("quart page did not show its own stock");
+  if (!quart.current.includes("quart")) fail("quart chip was not selected");
+  await shop.click("#add");
+  const cartHasQuart = await shop.evaluate(() => {
+    const cart = JSON.parse(localStorage.getItem("milkmarks.cart.v1") || "{}");
+    return (cart.lines || []).some((line) => line.id === "raw-milk-quart");
+  });
+  if (!cartHasQuart) fail("quart size did not enter the cart");
+
+  await shop.setViewport({ width: 390, height: 844 });
+  await shop.goto(BASE + "/", { waitUntil: "networkidle0" });
+  await shop.click("#nav-menu-btn");
+  await shop.keyboard.press("Escape");
+  const menuClosed = await shop.evaluate(() => {
+    const panel = document.getElementById("nav-menu");
+    const btn = document.getElementById("nav-menu-btn");
+    return {
+      hidden: panel.hidden,
+      expanded: btn.getAttribute("aria-expanded"),
+      focus: document.activeElement && document.activeElement.id,
+    };
+  });
+  if (!menuClosed.hidden || menuClosed.expanded !== "false") fail("Escape did not close the phone menu");
+  if (menuClosed.focus !== "nav-menu-btn") fail("Escape did not return focus to the Menu button");
+
+  await shop.evaluate(() => localStorage.removeItem("milkmarks.cart.v1"));
+  await shop.goto(BASE + "/#/item/raw-milk-half", { waitUntil: "networkidle0" });
+  await shop.click("#add");
+  await shop.goto(BASE + "/#/settle", { waitUntil: "networkidle0" });
+  await shop.waitForSelector("#checkout-form");
+  await shop.type("#first", "Cora");
+  await shop.type("#last", "Lee");
+  await shop.type("#phone", "555-0100");
+  await shop.click('#checkout-form button[type="submit"]');
+  await shop.waitForFunction(() => location.hash.includes("/entry/") && document.body.innerText.includes("Thanks, Cora."));
+  await shop.setViewport({ width: 1280, height: 800 });
+  const receipt = await shop.evaluate(() => {
+    const headers = [...document.querySelectorAll(".ledger-table--receipt thead th")].map((th) => th.textContent.trim());
+    const item = document.querySelector(".ledger-table--receipt td.col-item");
+    const unit = item.querySelector(".item-unit");
+    const qty = document.querySelector(".ledger-table--receipt td.col-qty");
+    return {
+      headers,
+      name: item.childNodes[0] ? item.childNodes[0].textContent.trim() : "",
+      unit: unit ? unit.textContent.trim() : "",
+      unitVisible: unit ? getComputedStyle(unit).display !== "none" : false,
+      qty: qty ? qty.textContent.trim() : "",
+    };
+  });
+  if (!receipt.headers.includes("Each") || receipt.headers.includes("Unit") || receipt.headers.includes("Price")) {
+    fail("receipt price column is not labeled Each: " + receipt.headers.join(", "));
+  }
+  if (receipt.name !== "Raw Whole Milk") fail("receipt item name still includes the unit: " + receipt.name);
+  if (receipt.unit !== "half gallon" || !receipt.unitVisible) fail("receipt unit is not on the item sub-line");
+  if (receipt.qty !== "1") fail("receipt qty still repeats the unit: " + receipt.qty);
+
+  const narrow = await browser.newPage();
+  await narrow.setViewport({ width: 320, height: 568 });
+  await narrow.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  const overflow = await narrow.evaluate(() => ({
+    inner: window.innerWidth,
+    scroll: document.documentElement.scrollWidth,
+    names: [...document.querySelectorAll(".tile-name")].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.textContent.trim()),
+  }));
+  if (overflow.scroll > overflow.inner + 1) fail("320px POS page is wider than the viewport: " + overflow.scroll);
+  if (overflow.names.length) fail("320px POS names overflow: " + overflow.names.join(", "));
+  await narrow.close();
   await shop.close();
 } catch (err) {
   fail(err.stack || err.message);
