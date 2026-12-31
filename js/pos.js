@@ -1092,6 +1092,13 @@ function renderInventory() {
     rows +
     "</tbody></table>" +
     '<p><button class="btn btn--secondary" id="reset-inv" type="button">Reset demo stock</button></p></div>';
+  document.getElementById("tax-rate").oninput = (e) => {
+    const raw = String(e.target.value).trim();
+    const entered = raw === "" ? 0 : Number(raw);
+    if (Number.isFinite(entered) && entered >= 0 && entered <= 20) {
+      setError(document.getElementById("tax-error"), "");
+    }
+  };
   document.getElementById("tax-rate").onchange = (e) => {
     const status = document.getElementById("inventory-status");
     const error = document.getElementById("tax-error");

@@ -549,6 +549,80 @@ try {
     fail("POS orders did not show the market method beside the date");
   }
   await labeled.close();
+
+  const stale = await browser.newPage();
+  stale.on("pageerror", (err) => fail("stale checkout pageerror " + err.message));
+  await stale.evaluateOnNewDocument(() => {
+    window.__now = new Date("2026-12-31T12:00:00").getTime();
+    const RealDate = Date;
+    class FakeDate extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) super(window.__now);
+        else super(...args);
+      }
+      static now() {
+        return window.__now;
+      }
+    }
+    window.Date = FakeDate;
+  });
+  await stale.setViewport({ width: 390, height: 844 });
+  await stale.goto(BASE + "/", { waitUntil: "networkidle0" });
+  await stale.evaluate(() => localStorage.clear());
+  await stale.goto(BASE + "/#/item/raw-milk-half", { waitUntil: "networkidle0" });
+  await stale.click("#add");
+  await stale.goto(BASE + "/#/settle", { waitUntil: "networkidle0" });
+  await stale.waitForSelector("#day-select");
+  const openedDay = await stale.$eval("#day-select", (el) => el.selectedOptions[0].textContent.trim());
+  await stale.type("#first", "Ann");
+  await stale.type("#last", "Lee");
+  await stale.type("#phone", "555-0100");
+  await stale.evaluate(() => {
+    window.__now = new Date("2027-01-03T12:00:00").getTime();
+  });
+  await stale.click('#checkout-form button[type="submit"]');
+  await stale.waitForFunction(() => document.getElementById("checkout-error").textContent.includes("That day has passed"));
+  const staleResult = await stale.evaluate(() => ({
+    hash: location.hash,
+    error: document.getElementById("checkout-error").textContent,
+    orders: JSON.parse(localStorage.getItem("milkmarks.orders.v1") || "[]").length,
+    day: document.getElementById("day-select").selectedOptions[0].textContent.trim(),
+  }));
+  if (!staleResult.hash.includes("/settle")) fail("stale checkout left the settle page");
+  if (!staleResult.error.includes("That day has passed. Pick a new day.")) {
+    fail("stale checkout did not ask for a new day: " + staleResult.error);
+  }
+  if (staleResult.orders !== 0) fail("stale checkout saved an order for " + openedDay);
+  if (staleResult.day === openedDay) fail("stale checkout kept the passed day selected");
+  await stale.close();
+
+  const taxPage = await browser.newPage();
+  taxPage.on("pageerror", (err) => fail("tax pageerror " + err.message));
+  await taxPage.setViewport({ width: 1280, height: 800 });
+  await taxPage.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  await taxPage.evaluate(() => localStorage.clear());
+  await taxPage.reload({ waitUntil: "networkidle0" });
+  await taxPage.click('[data-view="inventory"]');
+  await taxPage.waitForSelector("#tax-rate");
+  await taxPage.$eval("#tax-rate", (el) => {
+    el.value = "50";
+    el.dispatchEvent(new Event("change"));
+  });
+  const warned = await taxPage.$eval("#tax-error", (el) => el.textContent);
+  if (!warned.includes("0 to 20")) fail("out-of-range tax did not show a warning");
+  await taxPage.$eval("#tax-rate", (el) => {
+    el.value = "20";
+    el.dispatchEvent(new Event("input"));
+  });
+  const cleared = await taxPage.$eval("#tax-error", (el) => el.textContent.trim());
+  if (cleared) fail("tax warning stayed after a valid value was re-entered: " + cleared);
+  await taxPage.close();
+
+  const footerPage = await browser.newPage();
+  await footerPage.goto(BASE + "/#/page", { waitUntil: "networkidle0" });
+  const footer = await footerPage.$eval(".sample-label", (el) => el.textContent.trim());
+  if (footer !== "Sample prices and dates") fail("footer sample label is " + footer);
+  await footerPage.close();
 } catch (err) {
   fail(err.stack || err.message);
 } finally {

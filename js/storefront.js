@@ -777,7 +777,17 @@ function renderCheckout() {
     const err = document.getElementById("checkout-error");
     setError(err, "");
     const method = form.method.value;
-    const chosen = upcomingPickupDays(method).find((d) => d.id === form.day.value);
+    const selected = daySelect.selectedOptions[0];
+    const shownDate = selected ? selected.getAttribute("data-date") : "";
+    if (shownDate && shownDate < todayISO()) {
+      setError(err, "That day has passed. Pick a new day.");
+      checkoutBusy = false;
+      if (submit) submit.disabled = false;
+      fillDays();
+      daySelect.focus();
+      return;
+    }
+    const chosen = upcomingPickupDays(method).find((d) => d.id === form.day.value && d.date === shownDate);
     if (!form.day.value || !chosen || chosen.date < todayISO()) {
       setError(err, "Choose a pickup or delivery day.");
       checkoutBusy = false;
@@ -848,9 +858,9 @@ function renderCheckout() {
         note: form.driverNote ? form.driverNote.value.trim() : "",
         },
         fulfillment: method,
-        pickupDay: dayLabel(day),
+        pickupDay: dayLabel({ date: shownDate }),
         pickupDayId: day.id,
-        pickupDate: day.date,
+        pickupDate: shownDate,
         notes: form.driverNote ? form.driverNote.value.trim() : "",
         payment,
         deliveryFee: fee,
