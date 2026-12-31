@@ -6,19 +6,38 @@
   <title>Milk Marks</title>
   <script>
     (function () {
-      var path = location.pathname;
-      var root = "/";
-      if (location.hostname.slice(-9) === "github.io") {
-        var seg = path.split("/").filter(Boolean)[0];
-        if (seg) root = "/" + seg + "/";
-      } else if (/404\.html$/.test(path)) {
-        root = path.replace(/404\.html$/, "");
+      function exists(url) {
+        try {
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", url, false);
+          xhr.send(null);
+          return xhr.status >= 200 && xhr.status < 300;
+        } catch (err) {
+          return false;
+        }
       }
+      function resolveRoot() {
+        var path = location.pathname;
+        if (/\/404\.html$/.test(path)) return path.replace(/404\.html$/, "") || "/";
+        var parts = path.split("/").filter(Boolean);
+        var candidates = ["/"];
+        var acc = "/";
+        for (var i = 0; i < parts.length; i++) {
+          acc += parts[i] + "/";
+          candidates.push(acc);
+        }
+        for (var j = 0; j < candidates.length; j++) {
+          if (exists(candidates[j] + "css/milkmarks.css")) return candidates[j];
+        }
+        if (location.hostname.slice(-9) === "github.io" && parts[0]) return "/" + parts[0] + "/";
+        return "/";
+      }
+      var root = resolveRoot();
       document.write('<base href="' + root + '">');
+      document.write('<link rel="stylesheet" href="' + root + 'css/milkmarks.css">');
+      document.write('<link rel="stylesheet" href="' + root + 'css/app.css">');
     })();
   </script>
-  <link rel="stylesheet" href="css/milkmarks.css">
-  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <div class="topnote" id="demo-banner">Demo farm. Prices, days, times, and places are sample data.</div>

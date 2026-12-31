@@ -65,6 +65,12 @@ export function escapeHtml(s) {
   });
 }
 
+export function taxPercentLabel(rate) {
+  const pct = (Number(rate) || 0) * 100;
+  const rounded = Math.round(pct * 1e6) / 1e6;
+  return String(rounded);
+}
+
 export function todayISO(d) {
   const x = d || new Date();
   const m = String(x.getMonth() + 1).padStart(2, "0");

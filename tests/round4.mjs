@@ -438,6 +438,117 @@ try {
   });
   if (soldOutGap < 24) fail("sold-out description gap is " + soldOutGap);
   await shop.close();
+
+  async function freezeClock(page, isoDate) {
+    await page.evaluateOnNewDocument((iso) => {
+      const fixed = new Date(iso + "T12:00:00");
+      const RealDate = Date;
+      class FakeDate extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) super(fixed.getTime());
+          else super(...args);
+        }
+        static now() {
+          return fixed.getTime();
+        }
+      }
+      window.Date = FakeDate;
+    }, isoDate);
+  }
+
+  function parseDayLabel(label) {
+    const parsed = new Date(label);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed;
+  }
+
+  for (const iso of ["2026-12-31", "2027-01-02", "2027-01-06", "2027-01-07"]) {
+    const dated = await browser.newPage();
+    dated.on("pageerror", (err) => fail("dated checkout pageerror " + err.message));
+    await freezeClock(dated, iso);
+    await dated.setViewport({ width: 390, height: 844 });
+    await dated.goto(BASE + "/", { waitUntil: "networkidle0" });
+    await dated.evaluate(() => localStorage.clear());
+    await dated.goto(BASE + "/#/item/raw-milk-half", { waitUntil: "networkidle0" });
+    await dated.click("#add");
+    await dated.goto(BASE + "/#/settle", { waitUntil: "networkidle0" });
+    await dated.waitForSelector("#day-select");
+    const today = new Date(iso + "T12:00:00");
+    today.setHours(0, 0, 0, 0);
+    for (const method of ["pickup", "market", "delivery"]) {
+      await dated.click('input[name="method"][value="' + method + '"]');
+      const days = await dated.$eval("#day-select", (el) => ({
+        value: el.value,
+        selected: el.selectedOptions[0] ? el.selectedOptions[0].textContent.trim() : "",
+        options: [...el.options].map((opt) => opt.textContent.trim()),
+      }));
+      if (!days.value || !days.selected) fail(iso + " " + method + " default day is blank");
+      const selected = parseDayLabel(days.selected);
+      if (!selected) fail(iso + " " + method + " default day is not a date: " + days.selected);
+      else {
+        selected.setHours(0, 0, 0, 0);
+        if (selected < today) fail(iso + " " + method + " default day is in the past: " + days.selected);
+      }
+      for (const label of days.options) {
+        const optionDate = parseDayLabel(label);
+        if (!optionDate) fail(iso + " " + method + " option is not a date: " + label);
+        else {
+          optionDate.setHours(0, 0, 0, 0);
+          if (optionDate < today) fail(iso + " " + method + " offers a past day: " + label);
+        }
+      }
+    }
+    await dated.close();
+  }
+
+  const labeled = await browser.newPage();
+  labeled.on("pageerror", (err) => fail("label pageerror " + err.message));
+  await freezeClock(labeled, "2026-12-31");
+  await labeled.setViewport({ width: 1280, height: 800 });
+  await labeled.goto(BASE + "/", { waitUntil: "networkidle0" });
+  await labeled.evaluate(() => localStorage.clear());
+  const labels = await labeled.evaluate(() => ({
+    nav: [...document.querySelectorAll(".nav-desktop a")].map((a) => a.textContent.trim()),
+    notice: document.querySelector(".notice--compact p")?.textContent.trim() || "",
+  }));
+  if (labels.nav.join("|") !== "The shop|Fresh this week|Our farm|Pickup|Your page|Market register") {
+    fail("desktop nav is not sentence case: " + labels.nav.join(", "));
+  }
+  if (labels.notice !== "Raw milk is not pasteurized. Keep it cold at 40°F or below. Rules vary by state.") {
+    fail("compact raw milk notice text changed: " + labels.notice);
+  }
+  await labeled.goto(BASE + "/#/ledger", { waitUntil: "networkidle0" });
+  const shopTitle = await labeled.$eval("h1", (el) => el.textContent.trim());
+  if (shopTitle !== "The shop") fail("shop heading is " + shopTitle);
+  await labeled.goto(BASE + "/#/item/raw-milk-half", { waitUntil: "networkidle0" });
+  await labeled.click("#add");
+  await labeled.goto(BASE + "/#/settle", { waitUntil: "networkidle0" });
+  await labeled.waitForSelector("#checkout-form");
+  await labeled.click('input[name="method"][value="market"]');
+  const marketDay = await labeled.$eval("#day-select", (el) => el.selectedOptions[0].textContent.trim());
+  await labeled.type("#first", "Ann");
+  await labeled.type("#last", "Lee");
+  await labeled.type("#phone", "555-0100");
+  await labeled.click('#checkout-form button[type="submit"]');
+  await labeled.waitForFunction(() => location.hash.includes("/entry/") && document.body.innerText.includes("Thanks, Ann."));
+  const confirmText = await labeled.evaluate(() => document.body.innerText);
+  if (!confirmText.includes("farmers market booth on " + marketDay)) {
+    fail("confirmation did not keep the saved market day: " + marketDay);
+  }
+  await labeled.goto(BASE + "/#/page", { waitUntil: "networkidle0" });
+  const history = await labeled.evaluate(() => document.body.innerText);
+  if (!history.includes("Your page in the ledger")) fail("account heading is not sentence case");
+  if (!history.includes(marketDay + " · Farmers market pickup")) {
+    fail("past entries did not show the market method beside the date");
+  }
+  await labeled.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  await labeled.click('[data-view="orders"]');
+  await labeled.waitForSelector(".order-card");
+  const orderText = await labeled.$eval(".order-card", (el) => el.textContent);
+  if (!orderText.includes(marketDay + " · Farmers market pickup")) {
+    fail("POS orders did not show the market method beside the date");
+  }
+  await labeled.close();
 } catch (err) {
   fail(err.stack || err.message);
 } finally {

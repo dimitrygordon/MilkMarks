@@ -1,7 +1,7 @@
 import { SHOP, getCategory, getProduct, searchProducts, visualCategory } from "./catalog.js";
 import { COPY, bottlesOutFooter, lowStockLine, rawMilkNotice } from "./copy.js";
 import { SPRITE, VISUAL, iconHref, iconSvg, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
+import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel, taxPercentLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import {
   endOfDaySummary,
@@ -46,6 +46,7 @@ const state = {
   leftHanded: false,
   paying: false,
   dialogCleanup: null,
+  dialogReturnFocus: null,
 };
 
 function persistTicket() {
@@ -119,11 +120,15 @@ function setLineQty(id, qty) {
 }
 
 function closeModal() {
+  const returnFocus = state.dialogReturnFocus;
+  state.dialogReturnFocus = null;
   if (state.dialogCleanup) {
     state.dialogCleanup();
     state.dialogCleanup = null;
   }
   modalRoot.innerHTML = "";
+  const target = returnFocus && document.getElementById(returnFocus);
+  if (target) target.focus();
 }
 
 function armDialog(selector) {
@@ -546,7 +551,21 @@ function bindRegister() {
   if (state.cartOpen) armDialog(".pos-register");
 }
 
+function syncLeftySwitch() {
+  const btn = document.getElementById("lefty");
+  if (!btn) return;
+  btn.setAttribute("aria-checked", state.leftHanded ? "true" : "false");
+  btn.querySelector(".lefty-label").textContent = state.leftHanded ? "✓ On" : "Off";
+}
+
 function openSettings() {
+  const opener = document.activeElement;
+  state.dialogReturnFocus =
+    opener && (opener.id === "settings-btn" || opener.id === "settings-btn-phone")
+      ? opener.id
+      : window.matchMedia("(max-width: 699px)").matches
+        ? "settings-btn-phone"
+        : "settings-btn";
   modalRoot.innerHTML =
     '<div class="modal" role="dialog" aria-labelledby="settings-title"><div class="modal-card settings-panel">' +
     '<h2 id="settings-title">Settings</h2>' +
@@ -564,11 +583,10 @@ function openSettings() {
   document.getElementById("settings-close").onclick = closeModal;
   document.getElementById("lefty").onclick = () => {
     state.leftHanded = !state.leftHanded;
-    const btn = document.getElementById("lefty");
-    btn.setAttribute("aria-checked", state.leftHanded ? "true" : "false");
-    btn.querySelector(".lefty-label").textContent = state.leftHanded ? "✓ On" : "Off";
+    syncLeftySwitch();
     render();
-    openSettings();
+    const btn = document.getElementById("lefty");
+    if (btn) btn.focus();
   };
   armDialog(".modal");
 }
@@ -957,6 +975,25 @@ function renderReceipt() {
   bindTabs();
 }
 
+function fulfillmentMethodLabel(method) {
+  if (method === "market") return "Farmers market pickup";
+  if (method === "delivery") return "Local delivery";
+  if (method === "pickup") return "Farm stand pickup";
+  return "";
+}
+
+function orderWhenLabel(order) {
+  const stored = order && order.pickupDay;
+  const date = order && order.pickupDate
+    ? formatDayDate(order.pickupDate)
+    : stored && /^[A-Z][a-z]{2}, /.test(stored)
+      ? stored
+      : stored || "";
+  const method = fulfillmentMethodLabel(order && order.fulfillment);
+  if (date && method && /^[A-Z][a-z]{2}, /.test(date)) return date + " · " + method;
+  return stored || date;
+}
+
 function renderOrders() {
   const orders = getOrders();
   root.innerHTML =
@@ -970,7 +1007,7 @@ function renderOrders() {
               .map((l) => escapeHtml(l.name + " · " + stockCountLabel(l.qty, l.unit)))
               .join("<br>");
             const status = o.status === "packed" ? "Packed" : o.status === "fulfilled" ? "Done" : "New";
-            const day = SHOP.pickupDays.find((d) => d.label === o.pickupDay || (d.date && formatDayDate(d.date) === o.pickupDay));
+            const dayLabel = orderWhenLabel(o);
             return (
               '<article class="order-card">' +
               "<h2>No. " +
@@ -985,7 +1022,7 @@ function renderOrders() {
               escapeHtml(o.customer.phone || "") +
               "</p>" +
               "<p>" +
-              escapeHtml(day && day.date ? formatDayDate(day.date) : o.pickupDay) +
+              escapeHtml(dayLabel) +
               "</p>" +
               (o.customer.address ? "<p>Address: " + escapeHtml(o.customer.address) + "</p>" : "") +
               (o.notes ? "<p>Note: " + escapeHtml(o.notes) + "</p>" : "") +
@@ -1047,17 +1084,34 @@ function renderInventory() {
     headerHtml() +
     '<div class="pos-page inventory-page"><h1>Shared inventory</h1>' +
     "<p>Counts are shared with the storefront in this browser.</p>" +
-    '<div class="field inventory-tax"><label for="tax-rate">Sales tax (%)</label><input class="input" id="tax-rate" type="number" min="0" max="15" step="0.1" value="' +
-    Math.round(getSettings().taxRate * 1000) / 10 +
-    '"></div>' +
+    '<div class="field inventory-tax"><label for="tax-rate">Sales tax (%)</label><input class="input" id="tax-rate" type="number" min="0" max="20" step="any" value="' +
+    taxPercentLabel(getSettings().taxRate) +
+    '"><p class="field-error" id="tax-error" role="alert"></p></div>' +
     '<p class="inventory-status" id="inventory-status" role="status"></p>' +
     '<table class="ledger-table"><thead><tr><th>Item</th><th>On hand</th><th>Set</th></tr></thead><tbody>' +
     rows +
     "</tbody></table>" +
     '<p><button class="btn btn--secondary" id="reset-inv" type="button">Reset demo stock</button></p></div>';
   document.getElementById("tax-rate").onchange = (e) => {
-    saveSettings({ taxRate: (Number(e.target.value) || 0) / 100 });
     const status = document.getElementById("inventory-status");
+    const error = document.getElementById("tax-error");
+    const raw = String(e.target.value).trim();
+    const entered = raw === "" ? 0 : Number(raw);
+    if (!Number.isFinite(entered)) {
+      setError(error, "Enter a tax rate from 0 to 20.");
+      if (status) status.textContent = "";
+      e.target.value = taxPercentLabel(getSettings().taxRate);
+      return;
+    }
+    const clamped = Math.min(20, Math.max(0, entered));
+    e.target.value = taxPercentLabel(clamped / 100);
+    saveSettings({ taxRate: clamped / 100 });
+    if (clamped !== entered) {
+      setError(error, "Tax rate must be from 0 to 20. Saved " + taxPercentLabel(clamped / 100) + "%.");
+      if (status) status.textContent = "";
+      return;
+    }
+    setError(error, "");
     if (status) status.textContent = "✓ Saved. Tax rate written down.";
   };
   root.querySelectorAll("[data-stock]").forEach((input) => {
@@ -1146,8 +1200,8 @@ function renderEod() {
     "<div><dt>Category sales</dt><dd>" +
     money(eod.categorySales) +
     "</dd></div>" +
-    "<div><dt>Discounts</dt><dd>-" +
-    money(eod.discounts) +
+    "<div><dt>Discounts</dt><dd>" +
+    (eod.discounts ? "-" + money(eod.discounts) : money(0)) +
     "</dd></div>" +
     "<div><dt>Tax</dt><dd>" +
     money(eod.tax) +

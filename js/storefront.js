@@ -8,6 +8,7 @@ import {
   hasRawMilk,
   milkVariants,
   searchProducts,
+  upcomingPickupDays,
   visualCategory,
 } from "./catalog.js";
 import {
@@ -25,7 +26,7 @@ import {
   rawMilkNotice,
 } from "./copy.js";
 import { SPRITE, VISUAL, iconSvg, productLabel, visualMeta } from "./art.js";
-import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel } from "./format.js";
+import { escapeHtml, formatDate, formatDayDate, formatQty, money, qtyLabel, setError, stockCountLabel, todayISO } from "./format.js";
 import { getPaymentProvider } from "./payments.js";
 import { openDialog } from "./a11y.js";
 import {
@@ -80,7 +81,7 @@ function stockNote(product) {
 function rawMilkBlock(compact) {
   if (compact) {
     return (
-      '<aside class="notice notice--compact" role="note"><span class="notice-icon" aria-hidden="true">i</span><p>Raw milk is not pasteurized. Keep cold at 40°F or below.</p></aside>'
+      '<aside class="notice notice--compact" role="note"><span class="notice-icon" aria-hidden="true">i</span><p>Raw milk is not pasteurized. Keep it cold at 40°F or below. Rules vary by state.</p></aside>'
     );
   }
   return (
@@ -103,12 +104,26 @@ function dayLabel(day) {
   return day.label || "";
 }
 
-function orderDayLabel(order) {
+function fulfillmentMethodLabel(method) {
+  if (method === "market") return "Farmers market pickup";
+  if (method === "delivery") return "Local delivery";
+  if (method === "pickup") return "Farm stand pickup";
+  return "";
+}
+
+function orderDateLabel(order) {
   const stored = order && order.pickupDay;
-  const match = SHOP.pickupDays.find((d) => d.label === stored || d.id === (order && order.pickupDayId));
-  if (match && match.date) return formatDayDate(match.date);
+  if (order && order.pickupDate) return formatDayDate(order.pickupDate);
   if (stored && /^[A-Z][a-z]{2}, /.test(stored)) return stored;
   return stored || "";
+}
+
+function orderDayLabel(order) {
+  const stored = order && order.pickupDay;
+  const date = orderDateLabel(order);
+  const method = fulfillmentMethodLabel(order && order.fulfillment);
+  if (date && method && /^[A-Z][a-z]{2}, /.test(date)) return date + " · " + method;
+  return stored || date;
 }
 
 function filterChips(active) {
@@ -318,7 +333,7 @@ function renderLedger(categoryId, term) {
   main.innerHTML =
     '<p class="breadcrumb"><a class="text-link home-link" href="#/">Home</a></p>' +
     '<div class="section-head"><h1>' +
-    (stall ? escapeHtml(stall.name) : "The Shop") +
+    (stall ? escapeHtml(stall.name) : "The shop") +
     "</h1></div>" +
     (stall ? "<p>" + escapeHtml(stall.blurb) + "</p>" : "") +
     (cat === "dairy" || cat === "shares" || cat === "all" ? rawMilkBlock(true) : "") +
@@ -700,14 +715,9 @@ function renderCheckout() {
 
   function fillDays() {
     const method = form.method.value;
-    const days =
-      method === "delivery"
-        ? SHOP.pickupDays.filter((d) => d.id === "thu-delivery")
-        : method === "market"
-          ? SHOP.pickupDays.filter((d) => d.id === "sat-market")
-          : SHOP.pickupDays.filter((d) => d.id === "wed-stand" || d.id === "sat-stand");
+    const days = upcomingPickupDays(method);
     daySelect.innerHTML = days
-      .map((d) => '<option value="' + d.id + '">' + escapeHtml(dayLabel(d)) + "</option>")
+      .map((d) => '<option value="' + d.id + '" data-date="' + d.date + '">' + escapeHtml(dayLabel(d)) + "</option>")
       .join("");
     const addressField = document.getElementById("address-field");
     addressField.style.display = method === "delivery" ? "grid" : "none";
@@ -767,10 +777,12 @@ function renderCheckout() {
     const err = document.getElementById("checkout-error");
     setError(err, "");
     const method = form.method.value;
-    if (!form.day.value) {
+    const chosen = upcomingPickupDays(method).find((d) => d.id === form.day.value);
+    if (!form.day.value || !chosen || chosen.date < todayISO()) {
       setError(err, "Choose a pickup or delivery day.");
       checkoutBusy = false;
       if (submit) submit.disabled = false;
+      fillDays();
       return;
     }
     if (method === "delivery") {
@@ -819,7 +831,7 @@ function renderCheckout() {
     }
 
     try {
-      const day = SHOP.pickupDays.find((d) => d.id === form.day.value) || { label: form.day.value };
+      const day = chosen;
       const order = placeOnlineOrder({
         customer: {
           first: form.first.value.trim(),
@@ -837,6 +849,8 @@ function renderCheckout() {
         },
         fulfillment: method,
         pickupDay: dayLabel(day),
+        pickupDayId: day.id,
+        pickupDate: day.date,
         notes: form.driverNote ? form.driverNote.value.trim() : "",
         payment,
         deliveryFee: fee,
@@ -912,7 +926,7 @@ function renderConfirm(id) {
   const created = new Date(order.createdAt);
   const method = order.fulfillment;
   const paid = order.payment.status === "succeeded";
-  const weekday = orderDayLabel(order);
+  const weekday = orderDateLabel(order);
   const dueLine =
     order.fulfillment === "delivery"
       ? money(order.summary.total) + " to pay the driver"
@@ -1005,7 +1019,7 @@ function renderPage() {
 
 function renderFarm() {
   main.innerHTML =
-    '<section class="ledger-page ruled-page farm-page"><p class="eyebrow">Our Farm</p><h1>' +
+    '<section class="ledger-page ruled-page farm-page"><p class="eyebrow">Our farm</p><h1>' +
     COPY.aboutTitle +
     "</h1>" +
     '<div class="farm-intro">' +

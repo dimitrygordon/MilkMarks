@@ -266,6 +266,8 @@ export function placeOnlineOrder(payload) {
     customer: payload.customer,
     fulfillment: payload.fulfillment,
     pickupDay: payload.pickupDay,
+    pickupDayId: payload.pickupDayId || "",
+    pickupDate: payload.pickupDate || "",
     notes: payload.notes || "",
     payment: payload.payment,
     summary,

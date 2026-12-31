@@ -21,12 +21,39 @@ export const SHOP = {
   weekOf: "December 28, 2026",
   stateRule: "demo farm-direct pickup, state rule still to confirm",
   pickupDays: [
-    { id: "wed-stand", date: "2026-12-30", label: "Wednesday, farm stand", detail: "8am to 1pm, County Road 12" },
-    { id: "sat-stand", date: "2027-01-02", label: "Saturday, farm stand", detail: "8am to 1pm, County Road 12" },
-    { id: "thu-delivery", date: "2026-12-31", label: "Thursday, local delivery", detail: "Willow Creek route" },
-    { id: "sat-market", date: "2027-01-02", label: "Saturday, farmers market", detail: "Town square booth" },
+    { id: "wed-stand", weekday: 3, label: "Wednesday, farm stand", detail: "8am to 1pm, County Road 12" },
+    { id: "sat-stand", weekday: 6, label: "Saturday, farm stand", detail: "8am to 1pm, County Road 12" },
+    { id: "thu-delivery", weekday: 4, label: "Thursday, local delivery", detail: "Willow Creek route" },
+    { id: "sat-market", weekday: 6, label: "Saturday, farmers market", detail: "Town square booth" },
   ],
 };
+
+function localISO(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return date.getFullYear() + "-" + month + "-" + day;
+}
+
+export function nextWeekdayDate(weekday, from) {
+  const start = from ? new Date(from) : new Date();
+  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const delta = (Number(weekday) - day.getDay() + 7) % 7;
+  day.setDate(day.getDate() + delta);
+  return localISO(day);
+}
+
+export function upcomingPickupDays(method, from) {
+  const ids =
+    method === "delivery"
+      ? ["thu-delivery"]
+      : method === "market"
+        ? ["sat-market"]
+        : ["wed-stand", "sat-stand"];
+  return SHOP.pickupDays
+    .filter((day) => ids.includes(day.id))
+    .map((day) => ({ ...day, date: nextWeekdayDate(day.weekday, from) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
 
 export const CATEGORIES = [
   {

@@ -22,7 +22,7 @@ export const COPY = {
   addToOrder: "Add to order",
   emptyCart: "Nothing on the books yet.",
   soldOut: "All gone this week. Check back Monday.",
-  accountTitle: "Your Page in the Ledger",
+  accountTitle: "Your page in the ledger",
   orderHistory: "Past entries",
   notFound: "This page isn't in the ledger. Somebody tore it out or never wrote it.",
   confirmHeadline: "You're on the books.",
