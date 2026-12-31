@@ -128,11 +128,13 @@ function armDialog(selector) {
   if (!dialog) return;
   if (state.dialogCleanup) state.dialogCleanup();
   state.dialogCleanup = openDialog(dialog, () => {
+    if (modalRoot.contains(dialog)) {
+      closeModal();
+      return;
+    }
     if (state.cartOpen) {
       state.cartOpen = false;
       render();
-    } else {
-      closeModal();
     }
   });
 }
@@ -306,14 +308,12 @@ function cartPanel(summary) {
         "</p></aside>"
       : "") +
     "</div>" +
-    '<div class="field"><label for="discount">Discount $</label><input class="input" id="discount" type="number" min="0" step="0.25" value="' +
+    '<div class="field-group"><div class="field"><label for="discount">Discount $</label><input class="input" id="discount" type="number" min="0" step="0.25" value="' +
     state.discount +
     '"></div>' +
-    '<div class="field"><label for="bottles">Bottles returned</label><input class="input" id="bottles" type="number" min="0" max="' +
-    summary.bottlesOut +
-    '" value="' +
+    '<div class="field"><label for="bottles">Bottles returned</label><input class="input" id="bottles" type="number" min="0" value="' +
     state.bottlesReturned +
-    '"></div>' +
+    '"></div></div>' +
     '<div class="pos-pay-dock">' +
     '<dl class="totals">' +
     "<div><dt>Subtotal</dt><dd>" +
@@ -350,11 +350,11 @@ function cartPanel(summary) {
     "Venmo</button></div>" +
     '<div class="cart-actions">' +
     '<button class="btn btn--secondary" type="button" id="hold">Hold sale</button>' +
-    '<button class="btn btn--secondary" type="button" id="other">Other payment</button></div>' +
+    '<button class="btn btn--secondary" type="button" id="other">Other payment</button>' +
+    '<button class="btn btn--secondary" type="button" id="clear">Clear sale</button></div>' +
     (state.held
       ? '<p style="margin-top:.75rem"><button class="btn" type="button" id="resume">Resume held sale</button></p>'
       : "") +
-    '<p style="margin-top:.75rem"><button class="btn btn--secondary" type="button" id="clear">Clear sale</button></p>' +
     "</div></div></aside>"
   );
 }
@@ -462,8 +462,8 @@ function bindRegister() {
   const bottles = document.getElementById("bottles");
   if (bottles) {
     bottles.onchange = () => {
-      const maxReturn = ticketSummary().bottlesOut;
-      state.bottlesReturned = Math.max(0, Math.min(Number(bottles.value) || 0, maxReturn));
+      state.bottlesReturned = Math.max(0, Math.floor(Number(bottles.value) || 0));
+      state.bottlesReturned = ticketSummary().bottlesReturned;
       persistTicket();
       render();
     };
@@ -624,21 +624,35 @@ function startTender(tender) {
 function openCashModal(summary) {
   modalRoot.innerHTML =
     '<div class="modal" role="dialog" aria-labelledby="cash-title"><div class="modal-card">' +
-    '<h2 id="cash-title">Cash</h2><p>Amount due ' +
+    '<h2 id="cash-title">Cash</h2><p class="cash-due">Amount due ' +
     money(summary.total) +
     "</p>" +
+    '<div class="quick-cash">' +
+    '<button class="btn btn--secondary" type="button" data-cash="exact">Exact</button>' +
+    '<button class="btn btn--secondary" type="button" data-cash="20">$20</button>' +
+    '<button class="btn btn--secondary" type="button" data-cash="40">$40</button>' +
+    '<button class="btn btn--secondary" type="button" data-cash="100">$100</button>' +
+    "</div>" +
     '<div class="field"><label for="cash">Amount tendered</label>' +
     '<input class="input" id="cash" type="number" min="0" step="0.01" inputmode="decimal"></div>' +
-    '<p id="change-due">Change due: ' +
+    '<p class="cash-change" id="change-due">Change due: ' +
     money(0) +
     "</p>" +
     '<div class="cart-actions"><button class="btn" id="cash-ok" type="button">Confirm cash</button>' +
     '<button class="btn btn--secondary" id="cash-cancel" type="button">Cancel</button></div></div></div>';
   const cash = document.getElementById("cash");
-  cash.oninput = () => {
+  const showChange = () => {
     const change = Math.max(0, (Number(cash.value) || 0) - summary.total);
     document.getElementById("change-due").textContent = "Change due: " + money(change);
   };
+  cash.oninput = showChange;
+  modalRoot.querySelectorAll("[data-cash]").forEach((btn) => {
+    btn.onclick = () => {
+      cash.value = btn.dataset.cash === "exact" ? String(summary.total) : btn.dataset.cash;
+      showChange();
+      cash.focus();
+    };
+  });
   document.getElementById("cash-cancel").onclick = closeModal;
   armDialog(".modal");
   document.getElementById("cash-ok").onclick = () => {
@@ -1028,11 +1042,12 @@ function renderEod() {
     '<p class="num">Business date ' +
         formatDate(eod.date) +
     " · Booth 01 · Cashier demo</p>" +
-    "<p>Booth tickets only: " +
+    '<div class="eod-stats"><div class="eod-stat"><span>Tickets</span><strong>' +
     eod.tickets +
-    " · Gross: " +
+    '</strong></div><div class="eod-stat"><span>Gross</span><strong>' +
     money(eod.gross) +
-    "</p>" +
+    "</strong></div></div>" +
+    "<p>Booth tickets only</p>" +
     "<p>Online orders today, not in this booth tally: " +
     eod.onlineOrders +
     "</p>" +
@@ -1062,8 +1077,8 @@ function renderEod() {
     "<div><dt>Bottle deposits</dt><dd>" +
     money(eod.deposits) +
     "</dd></div>" +
-    "<div><dt>Bottle credits</dt><dd>-" +
-    money(eod.bottleCredit) +
+    "<div><dt>Bottle credits</dt><dd>" +
+    (eod.bottleCredit ? "-" + money(eod.bottleCredit) : money(0)) +
     "</dd></div>" +
     '<div class="grand"><dt>Gross collected</dt><dd>' +
     money(eod.gross) +

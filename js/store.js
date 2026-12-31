@@ -128,8 +128,9 @@ export function bottlesOutFor(lines) {
 
 export function setBottlesReturned(n) {
   const cart = getCart();
-  const maxReturn = bottlesOutFor(cart.lines);
-  cart.bottlesReturned = Math.max(0, Math.min(Number(n) || 0, maxReturn));
+  cart.bottlesReturned = Math.max(0, Math.floor(Number(n) || 0));
+  const summary = summarizeCart(cart);
+  cart.bottlesReturned = summary.bottlesReturned;
   return saveCart(cart);
 }
 
@@ -188,13 +189,16 @@ export function summarizeLines(lines, extras) {
     });
   });
 
-  bottlesReturned = Math.max(0, Math.min(bottlesReturned, bottlesOut));
+  bottlesReturned = Math.max(0, Math.floor(bottlesReturned) || 0);
   discount = Math.max(0, Math.min(discount, subtotal));
   const deposit = roundMoney(bottlesOut * SHOP.bottleDeposit);
-  const credit = roundMoney(bottlesReturned * SHOP.bottleDeposit);
   const afterDiscount = Math.max(0, roundMoney(subtotal - discount));
   const tax = roundMoney(afterDiscount * (settings.taxRate || 0));
   const deliveryFee = extras && extras.deliveryFee ? Number(extras.deliveryFee) : 0;
+  const room = Math.max(0, roundMoney(afterDiscount + tax + deposit + deliveryFee));
+  const maxReturns = SHOP.bottleDeposit > 0 ? Math.floor(room / SHOP.bottleDeposit) : 0;
+  bottlesReturned = Math.min(bottlesReturned, maxReturns);
+  const credit = roundMoney(bottlesReturned * SHOP.bottleDeposit);
   const total = Math.max(0, roundMoney(afterDiscount + tax + deposit - credit + deliveryFee));
 
   return {
