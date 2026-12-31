@@ -124,6 +124,75 @@ try {
       if (missing.length) fail(width + "x" + height + " with " + count + " lines hides " + missing.join(", "));
     }
   }
+
+  await pos.setViewport({ width: 1280, height: 800 });
+  await pos.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  for (const view of ["orders", "inventory", "eod"]) {
+    await pos.click('[data-view="' + view + '"]');
+    await pos.waitForSelector(".pos-page");
+    const reached = await pos.evaluate(() => {
+      const page = document.querySelector(".pos-page");
+      const last = page.lastElementChild;
+      page.scrollTop = page.scrollHeight;
+      const box = last.getBoundingClientRect();
+      return {
+        overflow: getComputedStyle(page).overflowY,
+        canScroll: page.scrollHeight > page.clientHeight + 1,
+        scrolled: page.scrollTop > 0 || page.scrollHeight <= page.clientHeight + 1,
+        visible: box.top >= 0 && box.bottom <= window.innerHeight + 1 && box.height > 0,
+        last: last.id || last.tagName,
+      };
+    });
+    if (reached.overflow === "hidden") fail(view + " page overflow is hidden");
+    if (!reached.visible) fail(view + " last element is not reachable: " + JSON.stringify(reached));
+  }
+  await pos.click("#settings-btn");
+  await pos.waitForSelector("#settings-close");
+  const settingsVisible = await pos.evaluate(() => {
+    const close = document.getElementById("settings-close").getBoundingClientRect();
+    return close.top >= 0 && close.bottom <= window.innerHeight + 1;
+  });
+  if (!settingsVisible) fail("settings close is not visible");
+  await pos.keyboard.press("Escape");
+
+  const shop = await browser.newPage();
+  await shop.setViewport({ width: 390, height: 844 });
+  await shop.goto(BASE + "/", { waitUntil: "networkidle0" });
+  const targets = await shop.evaluate(() =>
+    [...document.querySelectorAll(".nav-phone")].map((el) => {
+      const box = el.getBoundingClientRect();
+      return { text: el.textContent.trim(), w: box.width, h: box.height };
+    })
+  );
+  for (const target of targets) {
+    if (target.w < 44 || target.h < 44) fail(target.text + " target is " + Math.round(target.w) + "x" + Math.round(target.h));
+  }
+  await shop.click("#nav-menu-btn");
+  const menu = await shop.evaluate(() => {
+    const panel = document.getElementById("nav-menu");
+    const box = panel.getBoundingClientRect();
+    const links = [...panel.querySelectorAll("a")].map((a) => {
+      const r = a.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        text: a.textContent.trim(),
+        visible: r.width > 0 && r.height >= 44 && r.top >= 0 && r.bottom <= window.innerHeight + 1 && r.left >= 0 && r.right <= window.innerWidth + 1,
+        hit: !!(hit && (a === hit || a.contains(hit))),
+      };
+    });
+    return {
+      hidden: panel.hidden,
+      display: getComputedStyle(panel).display,
+      fullyVisible: box.top >= 0 && box.left >= 0 && box.bottom <= window.innerHeight + 1 && box.right <= window.innerWidth + 1 && box.height > 0,
+      links,
+    };
+  });
+  if (menu.hidden || menu.display === "none") fail("phone menu stayed hidden");
+  if (!menu.fullyVisible) fail("phone menu is not fully visible");
+  for (const link of menu.links) {
+    if (!link.visible || !link.hit) fail("phone menu link not fully visible: " + link.text);
+  }
+  await shop.close();
 } catch (err) {
   fail(err.stack || err.message);
 } finally {

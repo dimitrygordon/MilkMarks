@@ -714,6 +714,7 @@ function showCardDecline(summary) {
   };
   document.getElementById("card-cash").onclick = () => openCashModal(summary);
   cancel.onclick = closeModal;
+  document.getElementById("card-retry").focus();
 }
 
 function openConfirmModal(summary, tender) {
