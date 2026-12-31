@@ -300,7 +300,66 @@ try {
   }));
   if (overflow.scroll > overflow.inner + 1) fail("320px POS page is wider than the viewport: " + overflow.scroll);
   if (overflow.names.length) fail("320px POS names overflow: " + overflow.names.join(", "));
+
+  await narrow.setViewport({ width: 1280, height: 800 });
+  await narrow.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  await narrow.evaluate(() => localStorage.clear());
+  await narrow.reload({ waitUntil: "networkidle0" });
+  for (const id of ["raw-milk-half", "raw-milk-half", "raw-milk-quart", "raw-milk-quart", "raw-milk-quart", "raw-milk-gallon"]) {
+    await narrow.$eval('[data-add="' + id + '"]', (el) => el.click());
+  }
+  await narrow.click('[data-tender="cash"]');
+  await narrow.waitForSelector("#cash-ok");
+  await narrow.click('[data-cash="exact"]');
+  await narrow.click("#cash-ok");
+  await narrow.waitForSelector("#new-sale");
+
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    await narrow.setViewport({ width, height });
+    await narrow.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+    await narrow.$eval('[data-view="eod"]', (el) => el.click());
+    await narrow.waitForSelector("#eod-screen .eod-items");
+    const overlaps = await narrow.evaluate(() => {
+      const rows = [...document.querySelectorAll("#eod-screen .eod-items tbody tr")];
+      const problems = [];
+      for (const row of rows) {
+        const qty = row.querySelector(".eod-qty") && getComputedStyle(row.querySelector(".eod-qty")).display !== "none"
+          ? row.querySelector(".eod-qty")
+          : row.querySelector(".eod-qty-col");
+        const amount = row.querySelector("td:last-child");
+        if (!qty || !amount) {
+          problems.push("missing qty or amount");
+          continue;
+        }
+        const a = qty.getBoundingClientRect();
+        const b = amount.getBoundingClientRect();
+        const hit = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        if (hit) problems.push(qty.textContent.trim() + " overlaps " + amount.textContent.trim());
+        if (a.right > b.left + 1 && a.left < b.right) problems.push(qty.textContent.trim() + " runs into the amount column");
+      }
+      return problems;
+    });
+    for (const problem of overlaps) fail(width + "px end of day: " + problem);
+  }
   await narrow.close();
+
+  await shop.setViewport({ width: 1280, height: 800 });
+  await shop.goto(BASE + "/pos.html", { waitUntil: "networkidle0" });
+  await shop.evaluate(async () => {
+    const store = await import("/js/store.js");
+    store.setStock("duck-eggs", 0);
+  });
+  await shop.goto(BASE + "/#/item/duck-eggs", { waitUntil: "networkidle0" });
+  const soldOutGap = await shop.evaluate(() => {
+    const button = [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Sold out");
+    const desc = [...document.querySelectorAll(".product-detail p")].find((el) => el.textContent.includes("Bigger than a hen egg"));
+    if (!button || !desc) return -1;
+    return Math.round(desc.getBoundingClientRect().top - button.getBoundingClientRect().bottom);
+  });
+  if (soldOutGap < 24) fail("sold-out description gap is " + soldOutGap);
   await shop.close();
 } catch (err) {
   fail(err.stack || err.message);

@@ -382,7 +382,7 @@ function renderProduct(id) {
         '<button class="btn btn--block" id="add" type="button">' +
         COPY.addToOrder +
         "</button></div>"
-      : '<button class="btn" type="button" disabled>Sold out</button>') +
+      : '<div class="detail-actions"><button class="btn" type="button" disabled>Sold out</button></div>') +
     "<p>" +
     escapeHtml(product.description) +
     "</p>" +

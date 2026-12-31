@@ -720,8 +720,9 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
   .product-detail .art-oval { width: 150px; height: 170px; }
   .product-detail .art-oval svg { height: 112px; }
 }
-.ledger-table--receipt .col-qty,
-.eod-items td:nth-child(2) { white-space: nowrap; }
+.ledger-table--receipt .col-qty { white-space: nowrap; }
+.eod-items td.eod-qty-col { white-space: nowrap; }
+.eod-qty { display: none; }
 .size-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .size-picker .chip { min-height: 44px; text-decoration: none; white-space: normal; }
 .product-detail .product-art { aspect-ratio: 4 / 3; align-self: start; }
@@ -740,6 +741,13 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
   background-color: var(--paper-light);
   background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule-blue) 31px 32px);
 }
+.day-summary.ledger-page .eod-head,
+.day-summary.ledger-page > h2,
+.day-summary.ledger-page > .eod-note {
+  background-color: var(--paper-light);
+  position: relative;
+}
+.day-summary.ledger-page .eod-head { padding-bottom: 8px; }
 .eod-title { font-size: 2.4rem; line-height: 1.1; }
 @media (max-width: 599px) {
   .eod-title { font-size: 2rem; line-height: 1.1; }
@@ -785,8 +793,30 @@ body { display: flex; flex-direction: column; min-height: 100dvh; }
   .store-orders { max-width: 60rem; }
   .farm-cats { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 599px) {
-  #new-sale { grid-column: 1 / -1; width: 100%; }
+#new-sale { grid-column: 1 / -1; width: 100%; }
+@media (max-width: 767px) {
+  .eod-items .eod-qty-col,
+  .eod-items th:nth-child(2) { display: none; }
+  .eod-items th:nth-child(1),
+  .eod-items td:nth-child(1) { width: 68%; }
+  .eod-items th:nth-child(3),
+  .eod-items td:nth-child(3) { width: 32%; }
+  .eod-qty {
+    display: block;
+    margin-top: 2px;
+    font: 400 15px/1.35 var(--font-mono);
+    color: var(--ink-soft);
+    white-space: normal;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .eod-items th:nth-child(1),
+  .eod-items td:nth-child(1) { width: 42%; }
+  .eod-items th:nth-child(2),
+  .eod-items td:nth-child(2) { width: 32%; }
+  .eod-items th:nth-child(3),
+  .eod-items td:nth-child(3) { width: 26%; }
+  .eod-items td.eod-qty-col { white-space: normal; }
 }
 @media (max-width: 600px) {
   .ledger-table--receipt td::before { content: none; }

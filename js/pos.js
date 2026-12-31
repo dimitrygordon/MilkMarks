@@ -1072,7 +1072,10 @@ function renderEod() {
       (item) =>
         "<tr><td>" +
         escapeHtml(item.name) +
-        '</td><td class="numeric">' +
+        '<small class="eod-qty">' +
+        escapeHtml(qtyLabel(item.qty, item.unit)) +
+        "</small></td>" +
+        '<td class="numeric eod-qty-col">' +
         escapeHtml(qtyLabel(item.qty, item.unit)) +
         '</td><td class="numeric">' +
         money(item.amount) +
@@ -1081,11 +1084,12 @@ function renderEod() {
     .join("");
   const markup =
     '<section class="ledger-page day-summary" id="eod-screen">' +
+    '<div class="eod-head">' +
     '<p class="eyebrow">Milk Marks</p>' +
     '<h1 class="eod-title">Daily ledger</h1>' +
     '<p class="num">Business date ' +
         formatDate(eod.date) +
-    " · Booth 01 · Cashier demo</p>" +
+    " · Booth 01 · Cashier demo</p></div>" +
     '<div class="eod-stats"><div class="eod-stat"><span>Tickets</span><strong>' +
     eod.tickets +
     '</strong></div><div class="eod-stat"><span>Gross</span><strong>' +
