@@ -146,11 +146,11 @@ body.v2 { overflow-x: clip; }
   left: calc(100% - 146px);
   top: 4px;
 }
-.v2 .featured { position: relative; overflow: visible; }
+.v2 .featured { position: relative; overflow: visible; margin-top: 10px; }
 .v2 .tape--featured {
   --tape: var(--tape-kraft);
   --tape-rot: -3.5deg;
-  top: -20px;
+  top: -18px;
   right: 18px;
   width: 82px;
   height: 36px;
@@ -181,17 +181,6 @@ body.v2 { overflow-x: clip; }
     pointer-events: none;
   }
 }
-@media (min-width: 1361px) {
-  .v2 .coffee.coffee--home {
-    background-image: var(--coffee-full);
-    width: 88px;
-    height: 88px;
-    right: 0;
-    top: -85px;
-    transform: none;
-    opacity: .50;
-  }
-}
 /* Home coffee ring is a child of #shop.section-head; keep this override after .coffee. */
 
 /* Product cards: wash behind the label art, one tape strip on the top edge */
@@ -214,12 +203,16 @@ body.v2 { overflow-x: clip; }
 .v2 .product-card[data-category="hive"] { --wash: var(--wash-hive); }
 .v2 .product-card[data-category="market"] { --wash: var(--wash-market); }
 
+.v2 .product-grid { row-gap: 28px; }
+.v2 .category-scroll + .product-grid,
+.v2 .product-grid { margin-top: 18px; }
+.v2 .product-card { padding-top: 24px; }
 .v2 .tape {
   position: absolute;
   z-index: 3;
   width: 78px;
   height: 30px;
-  top: -28px;
+  top: -15px;
   background: var(--tape, var(--tape-kraft)) center / 100% 100% no-repeat;
   transform: rotate(var(--tape-rot, -3deg));
   filter: drop-shadow(0 1px 0 rgba(36, 30, 23, .12));
@@ -323,6 +316,23 @@ body.v2.pos::after {
   transform: rotate(90deg);
   z-index: 2;
 }
+@media (min-width: 768px) {
+  .v2 .coffee.coffee--home {
+    top: -36px;
+    right: -104px;
+  }
+}
+@media (min-width: 1361px) {
+  .v2 .coffee.coffee--home {
+    background-image: var(--coffee-full);
+    width: 88px;
+    height: 88px;
+    right: -96px;
+    top: -28px;
+    transform: none;
+    opacity: .50;
+  }
+}
 
 @media (prefers-reduced-transparency: reduce) {
   body.v2 { background-image: none; }
@@ -345,7 +355,11 @@ body.v2.pos::after {
 }
 @media (prefers-reduced-transparency: reduce) {
   .v2 .hero .eyebrow::before { display: none; }
-  .v2 .pos-tile .tile-art { background-image: none; }
+  .v2 .pos-tile .tile-art,
+  body.v2.pos .pos-tile .tile-art,
+  body.v2.pos .pos-tile svg.tile-art {
+    background-image: none;
+  }
 }
 
 
@@ -357,6 +371,10 @@ body.v2.pos::after {
 .v2 .product-detail[data-category="hive"] .product-art { --wash: var(--wash-hive); }
 .v2 .product-detail[data-category="market"] .product-art { --wash: var(--wash-market); }
 .v2 .art-oval { position: relative; isolation: isolate; }
+@media (max-width: 359px) {
+  .v2 .product-card .art-oval { overflow: hidden; }
+  .v2 .product-card .art-oval::before { inset: 0; }
+}
 .v2 .product-art::after { content: none; }
 .v2 .art-oval::before {
   content: "";
@@ -434,11 +452,22 @@ body.v2.pos::after {
 .v2 .day-summary { padding-bottom: 140px; }
 
 @media (prefers-reduced-transparency: reduce) {
-  body.v2.pos .pos-tile .tile-art { background-image: none; }
+  body.v2.pos .pos-tile .tile-art,
+  body.v2.pos .pos-tile svg.tile-art,
+  body.v2.pos .pos-tile .tile-wash,
+  body.v2.pos.wash-dairy .pos-tile[data-category="dairy"] .tile-wash,
+  body.v2.pos.wash-eggs .pos-tile[data-category="eggs"] .tile-wash,
+  body.v2.pos.wash-meat .pos-tile[data-category="meat"] .tile-wash,
+  body.v2.pos.wash-hive .pos-tile[data-category="hive"] .tile-wash,
+  body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-wash {
+    background-image: none;
+  }
 }
 @media print {
   body.v2.pos::after,
   .v2 .pos-tile .tile-art,
+  .v2 .pos-tile .tile-wash,
+  body.v2.pos .pos-tile .tile-wash,
   .v2 .product-detail .product-art::after,
   .v2 .hero-art.deckle-bottom,
   .v2 .deckle-bottom {
@@ -477,6 +506,27 @@ body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-wash {
   background-image: var(--wash, var(--wash-dairy));
 }
 @media (prefers-reduced-transparency: reduce) {
-  body.v2.pos .pos-tile .tile-wash { background-image: none; }
+  body.v2.pos .pos-tile .tile-art,
+  body.v2.pos .pos-tile svg.tile-art,
+  body.v2.pos .pos-tile .tile-wash,
+  body.v2.pos.wash-dairy .pos-tile[data-category="dairy"] .tile-wash,
+  body.v2.pos.wash-eggs .pos-tile[data-category="eggs"] .tile-wash,
+  body.v2.pos.wash-meat .pos-tile[data-category="meat"] .tile-wash,
+  body.v2.pos.wash-hive .pos-tile[data-category="hive"] .tile-wash,
+  body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-wash {
+    background-image: none;
+  }
   .v2 .tape, .v2 .board-tape { display: none; }
+}
+@media print {
+  body.v2.pos .pos-tile .tile-art,
+  body.v2.pos .pos-tile svg.tile-art,
+  body.v2.pos .pos-tile .tile-wash,
+  body.v2.pos.wash-dairy .pos-tile[data-category="dairy"] .tile-wash,
+  body.v2.pos.wash-eggs .pos-tile[data-category="eggs"] .tile-wash,
+  body.v2.pos.wash-meat .pos-tile[data-category="meat"] .tile-wash,
+  body.v2.pos.wash-hive .pos-tile[data-category="hive"] .tile-wash,
+  body.v2.pos.wash-market .pos-tile[data-category="market"] .tile-wash {
+    background-image: none !important;
+  }
 }

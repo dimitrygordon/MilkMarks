@@ -623,6 +623,55 @@ try {
   const footer = await footerPage.$eval(".sample-label", (el) => el.textContent.trim());
   if (footer !== "Sample prices and dates") fail("footer sample label is " + footer);
   await footerPage.close();
+
+  for (const width of [320, 390, 768, 1280]) {
+    const fontPage = await browser.newPage();
+    const fontUrls = [];
+    fontPage.on("request", (req) => {
+      if (req.resourceType() === "font" || req.url().includes(".woff")) fontUrls.push(req.url());
+    });
+    await fontPage.setViewport({ width, height: 900 });
+    await fontPage.goto(BASE + "/", { waitUntil: "networkidle0" });
+    await fontPage.evaluate(() => document.fonts.ready);
+    const bad = fontUrls.filter((url) => url.includes("fonts.googleapis.com") || url.includes("fonts.gstatic.com") || !url.includes("/fonts/"));
+    if (!fontUrls.length) fail("no self-hosted fonts loaded at " + width);
+    if (bad.length) fail("font request was not a self-hosted path at " + width + ": " + bad.join(", "));
+    await fontPage.close();
+  }
+
+  for (const width of [320, 390, 768]) {
+    const tapePage = await browser.newPage();
+    await tapePage.setViewport({ width, height: 980 });
+    await tapePage.goto(BASE + "/#/ledger", { waitUntil: "networkidle0" });
+    await tapePage.evaluate(() => document.fonts.ready);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const tapeHits = await tapePage.evaluate(() => {
+      const hits = [];
+      const tapes = [...document.querySelectorAll(".product-card .tape")];
+      const interactive = [...document.querySelectorAll("a, button, input, select, textarea")];
+      for (const tape of tapes) {
+        const card = tape.closest(".product-card");
+        const t = tape.getBoundingClientRect();
+        const c = card.getBoundingClientRect();
+        const overlap = Math.max(0, Math.min(t.bottom, c.bottom) - Math.max(t.top, c.top));
+        const ratio = overlap / t.height;
+        if (ratio < 0.4 || ratio > 0.6) {
+          hits.push((card.querySelector("h3")?.textContent || "card").trim() + " tape overlap " + ratio.toFixed(2));
+        }
+        for (const el of interactive) {
+          if (card.contains(el)) continue;
+          const b = el.getBoundingClientRect();
+          if (b.width < 1 || b.height < 1) continue;
+          if (t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top) {
+            hits.push((card.querySelector("h3")?.textContent || "card").trim() + " / " + (el.textContent || el.tagName).trim().slice(0, 24));
+          }
+        }
+      }
+      return hits;
+    });
+    if (tapeHits.length) fail("tape overlapped an interactive element at " + width + ": " + tapeHits.slice(0, 4).join("; "));
+    await tapePage.close();
+  }
 } catch (err) {
   fail(err.stack || err.message);
 } finally {

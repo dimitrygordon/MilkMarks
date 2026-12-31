@@ -92,9 +92,31 @@ export function armStorefrontDecor() {
   });
 }
 
+let posWashObserver = null;
+
 function markVisiblePosWashes() {
   if (!document.body.classList.contains("decor-ready")) return;
+  const scroller = document.querySelector(".pos-grid-scroll");
+  const root = scroller && scroller.scrollHeight > scroller.clientHeight + 1 ? scroller : null;
+  if (posWashObserver && posWashObserver.root !== root) {
+    posWashObserver.disconnect();
+    posWashObserver = null;
+  }
+  if (!posWashObserver && window.IntersectionObserver) {
+    posWashObserver = new IntersectionObserver(
+      (entries) => {
+        if (!document.body.classList.contains("decor-ready")) return;
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const cat = entry.target.dataset.category;
+          if (cat) document.body.classList.add("wash-" + cat);
+        }
+      },
+      { root, rootMargin: "400px 0px", threshold: 0.01 }
+    );
+  }
   document.querySelectorAll(".pos-tile").forEach((tile) => {
+    if (posWashObserver) posWashObserver.observe(tile);
     const box = tile.getBoundingClientRect();
     if (box.bottom < 0 || box.top > window.innerHeight || box.height < 1) return;
     const cat = tile.dataset.category;
@@ -110,6 +132,8 @@ export function armPosWashes() {
   const refresh = () => markVisiblePosWashes();
   window.addEventListener("scroll", refresh, { passive: true });
   window.addEventListener("resize", refresh);
+  const grid = document.getElementById("pos-main");
+  if (grid) grid.addEventListener("scroll", refresh, { passive: true, capture: true });
   const host = document.getElementById("pos-main");
   if (host && window.MutationObserver) {
     new MutationObserver(refresh).observe(host, { childList: true, subtree: true });
